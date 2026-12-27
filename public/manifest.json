@@ -1,0 +1,11 @@
+{
+  "name": "Vida en Kennedy · 3D",
+  "short_name": "Kennedy 3D",
+  "description": "Simulador móvil de vida cotidiana y domicilios en 3D en Barrio Techo y Kennedy, Bogotá.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#14181f",
+  "theme_color": "#14181f",
+  "orientation": "any",
+  "lang": "es-CO"
+}

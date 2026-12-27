@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env*
+.DS_Store
+
+# Environment home directory files
+.android/
+.bash_logout
+.bashrc
+.cache/
+.config/
+.gemini/
+.gitconfig
+.gradle/
+.local/
+.profile

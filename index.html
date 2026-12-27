@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#14181f" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Kennedy 3D" />
+    <link rel="manifest" href="/manifest.json" />
+    <title>Vida en Kennedy · Juego Móvil 3D</title>
+    <meta
+      name="description"
+      content="Simulador móvil de vida cotidiana y domicilios en 3D en Barrio Techo y la Localidad 8 Kennedy (Bogotá D.C.): 12 UPZ, 94 urbanizaciones, moto, trabajos, recibos y tienda de avatar."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23b85234'/%3E%3Crect x='6' y='8' width='8' height='18' fill='%23f2ece1'/%3E%3Crect x='18' y='11' width='8' height='15' fill='%23f2ece1'/%3E%3Crect x='8' y='11' width='4' height='3' fill='%232e5c45'/%3E%3Crect x='8' y='16' width='4' height='3' fill='%232e5c45'/%3E%3Crect x='20' y='14' width='4' height='3' fill='%232e5c45'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body class="mobile-only-app">
+    <canvas id="world-canvas" aria-label="Escena interactiva 3D de Vida en Kennedy, Bogotá"></canvas>
+
+    <!-- Loading Curtain -->
+    <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
+      <div class="loading-card">
+        <div class="loading-brick-mark" aria-hidden="true">
+          <span></span><span></span><span></span>
+          <span></span><span></span><span></span>
+        </div>
+        <p class="loading-eyebrow">Localidad 8 · Bogotá D.C.</p>
+        <h2 class="loading-title">Vida en Kennedy</h2>
+        <p class="loading-subtitle" id="loading-status">Cargando Barrio Techo, 12 UPZ y 94 urbanizaciones…</p>
+        <div class="loading-bar-track">
+          <div class="loading-bar-fill" id="loading-bar-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile-Only Game HUD -->
+    <div id="hud-overlay" class="hud-overlay">
+      <!-- Compact Top Status Bar -->
+      <header class="m-top-bar">
+        <button id="btn-top-status" class="m-status-pill" type="button" aria-label="Abrir agenda y estado">
+          <div class="m-stat-group">
+            <span class="m-money" id="hud-money">$1.000.000</span>
+            <span class="m-sep">·</span>
+            <span class="m-day" id="hud-day">Día 1 · Lun</span>
+            <span class="m-clock" id="hud-clock">10:30</span>
+          </div>
+          <div class="m-energy-row">
+            <span class="m-energy-label">⚡ <strong id="hud-energy">85%</strong></span>
+            <span class="m-energy-track"><span id="hud-energy-fill" class="m-energy-fill" style="width: 85%"></span></span>
+            <span class="m-period" id="hud-period">Día</span>
+          </div>
+        </button>
+
+        <div class="m-top-actions">
+          <button id="btn-mobile-map" class="m-hud-btn shape-map" type="button" aria-label="Abrir mapa de Kennedy" title="Mapa Kennedy">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6" />
+              <line x1="9" y1="3" x2="9" y2="18" />
+              <line x1="15" y1="6" x2="15" y2="21" />
+            </svg>
+          </button>
+          <button id="btn-mobile-phone" class="m-hud-btn shape-phone" type="button" aria-label="Abrir celular del avatar" title="Tu Celular">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+              <line x1="10" y1="5.5" x2="14" y2="5.5" />
+              <circle cx="12" cy="18" r="0.9" fill="currentColor" />
+            </svg>
+            <span id="phone-badge" class="m-badge hidden">!</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Daily Objective / Active Mission Banner -->
+      <div class="m-banner-wrap">
+        <button id="mobile-goal-pill" class="m-goal-pill" type="button">
+          <span class="m-goal-dot" aria-hidden="true"></span>
+          <span id="mobile-goal-text">Objetivo: Trabaja y paga Servicio de Luz antes del día 5</span>
+        </button>
+
+        <div id="mobile-mission-pill" class="m-mission-pill hidden" aria-live="polite">
+          <div class="m-mission-head">
+            <strong id="game-mission-name">Domicilio Express</strong>
+            <span class="m-mission-timer" id="game-timer">65s</span>
+          </div>
+          <p class="m-mission-obj" id="game-objective">Recoge en Taquería Juárez</p>
+          <div class="m-mission-foot">
+            <span id="game-dist">Paso 1 / 2 · 0 m</span>
+            <button class="m-mission-cancel" id="btn-mission-cancel" type="button">Cancelar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast Feedback -->
+      <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+
+      <!-- Subtle Floor Badge (tucked cleanly top-left only when climbing stairs) -->
+      <div id="floor-indicator" class="hud-panel floor-indicator hidden" aria-live="polite">
+        <span class="floor-label">Nivel</span>
+        <strong id="floor-value">Piso 1</strong>
+      </div>
+
+      <!-- Contextual Block Architectural Bottom Card -->
+      <section class="hud-panel block-info-panel hidden" id="block-info-panel" aria-live="polite" aria-label="Información del bloque">
+        <div class="block-info-header">
+          <div>
+            <p class="block-info-eyebrow" id="block-info-interiors">Bloques 1 – 6</p>
+            <h2 class="block-info-title" id="block-info-name">Fila 1 · Noroccidental</h2>
+          </div>
+          <button class="close-btn" id="btn-block-close" type="button" aria-label="Cerrar ficha">✕</button>
+        </div>
+        <p class="block-info-desc" id="block-info-desc"></p>
+        <dl class="block-stats">
+          <div><dt>Pisos</dt><dd id="block-stat-floors">5</dd></div>
+          <div><dt>Aptos</dt><dd id="block-stat-apts">60</dd></div>
+          <div><dt>Luces</dt><dd id="block-stat-lights">0 / 0</dd></div>
+        </dl>
+        <div class="block-info-actions">
+          <button class="action-btn primary" id="btn-block-goto" type="button">Ir a entrada</button>
+          <button class="action-btn secondary" id="btn-block-lights" type="button">Luces</button>
+        </div>
+      </section>
+
+      <!-- Mobile Thumb Controls Layer (Always Active & Mathematically Symmetric) -->
+      <div class="m-controls-layer" aria-label="Controles táctiles">
+        <!-- Left Analog Virtual Joystick -->
+        <div id="mobile-joystick" class="m-joystick" aria-label="Joystick de movimiento">
+          <div id="joystick-base" class="m-joystick-base">
+            <span class="joy-tick n" aria-hidden="true"></span>
+            <span class="joy-tick s" aria-hidden="true"></span>
+            <span class="joy-tick w" aria-hidden="true"></span>
+            <span class="joy-tick e" aria-hidden="true"></span>
+            <div id="joystick-knob" class="m-joystick-knob"></div>
+          </div>
+          <span class="m-joystick-hint" id="joystick-hint">Caminar</span>
+        </div>
+
+        <!-- Right Context-Aware Symmetric 2x2 Custom-Shaped Action Grid -->
+        <div class="m-thumb-cluster">
+          <button id="btn-act-cam" class="m-act-btn shape-lens" type="button" aria-label="Cambiar cámara">
+            <span class="m-act-ico" id="ico-act-cam" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18v-8A1.5 1.5 0 0 1 4 8.5Z" />
+                <circle cx="12" cy="13.8" r="3.2" />
+              </svg>
+            </span>
+            <small id="lbl-act-cam">3.ª P</small>
+          </button>
+
+          <button id="btn-act-mode" class="m-act-btn shape-shield accent" type="button" aria-label="Cambiar a moto o caminar">
+            <span class="m-act-ico" id="ico-act-mode" aria-hidden="true"></span>
+            <small id="lbl-act-mode">Moto</small>
+          </button>
+
+          <button id="btn-act-boost" class="m-act-btn shape-pedal" type="button" aria-label="Correr o turbo">
+            <span class="m-act-ico" id="ico-act-boost" aria-hidden="true"></span>
+            <small id="lbl-act-boost">Correr</small>
+          </button>
+
+          <button id="btn-act-primary" class="m-act-btn shape-dome primary" type="button" aria-label="Saltar o pitar">
+            <span class="m-act-ico" id="ico-act-primary" aria-hidden="true"></span>
+            <small id="lbl-act-primary">Saltar</small>
+          </button>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- EL CELULAR DEL AVATAR (Unified Mobile Smartphone Launcher)         -->
+      <!-- ================================================================= -->
+      <div id="phone-modal" class="mobile-sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="phone-title">
+        <div class="smartphone-frame">
+          <div class="phone-notch" aria-hidden="true"></div>
+          <div class="phone-status-row">
+            <span id="phone-clock">10:30</span>
+            <span class="phone-carrier">Kennedy 5G · <span id="phone-weather-tag">☀️</span></span>
+            <button id="btn-phone-close" class="phone-close" type="button" aria-label="Guardar celular">✕</button>
+          </div>
+
+          <div class="phone-wallet-card">
+            <div class="phone-wallet-top">
+              <span id="phone-title">Tu Celular · Techo</span>
+              <span id="phone-day-chip">Día 1 · Lun</span>
+            </div>
+            <div class="phone-wallet-money" id="phone-money">$1.000.000</div>
+            <div class="phone-wallet-bars">
+              <span>⚡ Energía <strong id="phone-energy">85%</strong></span>
+              <span>😊 Ánimo <strong id="phone-mood">75%</strong></span>
+            </div>
+            <div class="phone-event-chip" id="phone-event-chip">☀️ Sabana fresca</div>
+          </div>
+
+          <div class="phone-app-grid" role="menu">
+            <button class="phone-app" id="app-jobs" type="button">
+              <span class="app-icon shape-app-work bg-emerald">💼</span>
+              <span class="app-label">Trabajar</span>
+            </button>
+            <button class="phone-app" id="app-bills" type="button">
+              <span class="app-icon shape-app-ticket bg-rose">🧾<em id="app-bills-badge" class="app-dot hidden">!</em></span>
+              <span class="app-label">Recibos</span>
+            </button>
+            <button class="phone-app" id="app-home" type="button">
+              <span class="app-icon shape-app-roof bg-amber">🏠</span>
+              <span class="app-label">Casa</span>
+            </button>
+            <button class="phone-app" id="app-missions" type="button">
+              <span class="app-icon shape-app-shield bg-orange">🛵</span>
+              <span class="app-label">Misiones</span>
+            </button>
+            <button class="phone-app" id="app-map" type="button">
+              <span class="app-icon shape-app-map bg-sky">🗺</span>
+              <span class="app-label">Mapa</span>
+            </button>
+            <button class="phone-app" id="app-shop" type="button">
+              <span class="app-icon shape-app-bag bg-violet">🛍</span>
+              <span class="app-label">Tienda</span>
+            </button>
+            <button class="phone-app" id="app-barrios" type="button">
+              <span class="app-icon shape-app-block bg-teal">🏘</span>
+              <span class="app-label">Barrios</span>
+            </button>
+            <button class="phone-app" id="app-club" type="button">
+              <span class="app-icon shape-app-star bg-gold">⭐</span>
+              <span class="app-label">Club</span>
+            </button>
+            <button class="phone-app" id="app-settings" type="button">
+              <span class="app-icon shape-app-gear bg-slate">⚙️</span>
+              <span class="app-label">Ajustes</span>
+            </button>
+          </div>
+
+          <div class="phone-home-bar" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <!-- Misiones Sheet (Launched from Celular -> Misiones) -->
+      <div id="missions-modal" class="mobile-sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="missions-modal-title">
+        <div class="mobile-sheet-card">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <div>
+              <div class="sheet-title" id="missions-modal-title">🛵 Misiones en Kennedy</div>
+              <div class="sheet-sub">
+                Puntaje: <strong id="game-score">0 pts</strong> · Récord: <strong id="game-highscore">0</strong>
+                <span id="game-streak"></span>
+              </div>
+            </div>
+            <button id="btn-missions-close" class="sheet-close" type="button" aria-label="Cerrar misiones">✕</button>
+          </div>
+          <div class="sheet-list">
+            <button class="mission-launch-card primary" id="btn-mission-delivery" type="button">
+              <div>
+                <strong>📦 Domicilio Express</strong>
+                <span>Recoge en restaurantes de Techo y entrega en Kennedy</span>
+              </div>
+              <span class="mission-go">Ir ›</span>
+            </button>
+            <button class="mission-launch-card" id="btn-mission-circuit" type="button">
+              <div>
+                <strong>🌳 Vuelta al Parque de Techo</strong>
+                <span>Circuito cronometrado por Cra. 78B, Calle 26 Sur y Cra. 78f</span>
+              </div>
+              <span class="mission-go">Ir ›</span>
+            </button>
+            <button class="mission-launch-card" id="btn-mission-sitp" type="button">
+              <div>
+                <strong>🚌 Ruta SITP</strong>
+                <span>Recorre los paraderos oficiales de Barrio Techo y FAC</span>
+              </div>
+              <span class="mission-go">Ir ›</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ajustes & Entorno Sheet (Launched from Celular -> Ajustes) -->
+      <div id="settings-modal" class="mobile-sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+        <div class="mobile-sheet-card">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <div>
+              <div class="sheet-title" id="settings-modal-title">⚙️ Ajustes & Entorno</div>
+              <div class="sheet-sub" id="settings-perf-sub">Optimizado para celular</div>
+            </div>
+            <button id="btn-settings-close" class="sheet-close" type="button" aria-label="Cerrar ajustes">✕</button>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-label">Hora del día</div>
+            <div class="settings-grid-4">
+              <button id="btn-time-morning" class="time-btn" type="button" data-hour="8.0">Mañana</button>
+              <button id="btn-time-noon" class="time-btn active" type="button" data-hour="10.5">Día</button>
+              <button id="btn-time-sunset" class="time-btn" type="button" data-hour="17.7">Tarde</button>
+              <button id="btn-time-night" class="time-btn" type="button" data-hour="21.0">Noche</button>
+            </div>
+            <input id="slider-time" class="time-slider" type="range" min="0" max="24" step="0.1" value="10.5" aria-label="Ajustar hora" />
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-label">Cámara rápida</div>
+            <div class="settings-grid-4">
+              <button id="btn-mode-tp" class="seg-btn active" type="button" data-mode="thirdPerson">3.ª P</button>
+              <button id="btn-mode-fp" class="seg-btn" type="button" data-mode="firstPerson">1.ª P</button>
+              <button id="btn-mode-moto" class="seg-btn" type="button" data-mode="moto">Moto</button>
+              <button id="btn-mode-drone" class="seg-btn" type="button" data-mode="drone">Dron</button>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-label">Opciones de celular y barrio</div>
+            <div class="settings-toggles">
+              <button id="btn-quality-toggle" class="toggle-chip" type="button">📱 Calidad: Alta</button>
+              <button id="btn-event-next" class="toggle-chip" type="button">🎲 Cambiar evento</button>
+              <button id="btn-weather-rain" class="toggle-chip" type="button" aria-pressed="false">🌧 Lluvia bogotana</button>
+              <button id="btn-audio-toggle" class="toggle-chip" type="button" aria-pressed="false">🔊 Sonido ambiente</button>
+              <button id="btn-time-play" class="toggle-chip" type="button" aria-pressed="false">⏱ Ciclo Día/Noche</button>
+              <button id="btn-lights-toggle" class="toggle-chip" type="button">💡 Luces edificios</button>
+              <button id="btn-evac-toggle" class="toggle-chip" type="button">🟢 Rutas evacuación</button>
+              <button id="btn-parking-toggle" class="toggle-chip" type="button">🅿️ Cupos Motos U6</button>
+              <button id="btn-photo" class="toggle-chip" type="button">📸 Postal PNG</button>
+              <button id="btn-help-toggle" class="toggle-chip" type="button" aria-expanded="false">❓ Cómo jugar</button>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-label">Saltar rápido en Techo</div>
+            <div class="poi-chips">
+              <button class="poi-btn active" type="button" data-poi="overview">Unidad 6</button>
+              <button class="poi-btn" type="button" data-poi="parque">Parque Techo</button>
+              <button class="poi-btn" type="button" data-poi="unidad7">Unidad 7</button>
+              <button class="poi-btn" type="button" data-poi="unidad4">Unidad 4</button>
+              <button class="poi-btn" type="button" data-poi="unidad5">Unidad 5</button>
+              <button class="poi-btn" type="button" data-poi="u1u2">Unidad 1 y 2</button>
+              <button class="poi-btn" type="button" data-poi="gimnasio">Gimnasio FAC</button>
+              <button class="poi-btn" type="button" data-poi="distrito">Distrito Mil.</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daily Life Simulator / Agenda Sheet -->
+      <div id="life-modal" class="mobile-sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="life-modal-title">
+        <div class="mobile-sheet-card">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <div>
+              <div class="sheet-title" id="life-modal-title">💵 Vida Diaria · Kennedy</div>
+              <div class="sheet-sub">Economía real SMLMV 2026 (COP)</div>
+            </div>
+            <button class="sheet-close" id="btn-life-close" type="button" aria-label="Cerrar agenda">✕</button>
+          </div>
+          <div class="life-stats-row">
+            <div><span>Plata</span><strong id="life-money">$1.000.000</strong></div>
+            <div><span>Energía</span><strong id="life-energy">85%</strong></div>
+            <div><span>Ánimo</span><strong id="life-mood">75%</strong></div>
+            <div><span>Día</span><strong id="life-day">1 · Lun</strong></div>
+          </div>
+          <div class="sheet-tabs" role="tablist">
+            <button class="life-tab sheet-tab active" type="button" data-ltab="jobs">💼 Trabajos</button>
+            <button class="life-tab sheet-tab" type="button" data-ltab="bills">🧾 Recibos</button>
+            <button class="life-tab sheet-tab" type="button" data-ltab="acts">🏠 Casa</button>
+            <button class="sheet-tab sleep-tab" id="btn-life-sleep" type="button">🌙 Dormir</button>
+          </div>
+          <div class="life-pane" id="life-pane-jobs"><div id="life-jobs-list" class="comm-list"></div></div>
+          <div class="life-pane hidden" id="life-pane-bills"><div id="life-bills-list" class="comm-list"></div></div>
+          <div class="life-pane hidden" id="life-pane-acts"><div id="life-acts-list" class="comm-list"></div></div>
+        </div>
+      </div>
+
+      <!-- Barrios / Propietarios / Comercios / Moto Colors Sheet -->
+      <div id="community-modal" class="mobile-sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="community-modal-title">
+        <div class="mobile-sheet-card">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <div>
+              <div class="sheet-title" id="community-modal-title">🏘 Barrios & Comercios</div>
+              <div class="sheet-sub">Techo y las 94 urbanizaciones de Kennedy</div>
+            </div>
+            <button class="sheet-close" id="btn-community-close" type="button" aria-label="Cerrar barrios">✕</button>
+          </div>
+          <div class="sheet-tabs" role="tablist">
+            <button class="comm-tab sheet-tab active" type="button" data-tab="search">Buscar</button>
+            <button class="comm-tab sheet-tab" type="button" data-tab="dir">Comercios</button>
+            <button class="comm-tab sheet-tab" type="button" data-tab="notices">Avisos</button>
+            <button class="comm-tab sheet-tab" type="button" data-tab="moto">Moto</button>
+          </div>
+          <div class="comm-pane" id="comm-pane-search">
+            <input id="comm-search-input" class="comm-input" type="text" placeholder="Ej: Unidad 6, Castilla, Banderas, Patio Bonito…" />
+            <div id="comm-search-results" class="comm-list"></div>
+          </div>
+          <div class="comm-pane hidden" id="comm-pane-dir"><div id="comm-dir-list" class="comm-list"></div></div>
+          <div class="comm-pane hidden" id="comm-pane-notices"><div id="comm-notices-list" class="comm-list"></div></div>
+          <div class="comm-pane hidden" id="comm-pane-moto">
+            <p class="sheet-note">Color del tanque de tu moto (algunos se desbloquean con puntos):</p>
+            <div id="comm-moto-colors" class="comm-colors"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Controls Guide Modal -->
+      <div id="help-modal" class="mobile-sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+        <div class="mobile-sheet-card">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <div class="sheet-title" id="help-modal-title">📱 Cómo jugar en celular</div>
+            <button class="sheet-close" id="btn-help-close" type="button" aria-label="Cerrar ayuda">✕</button>
+          </div>
+          <div class="help-mobile-list">
+            <div class="help-mobile-item"><strong>🕹 Pulgar izquierdo:</strong> Arrastra el joystick para caminar o conducir tu moto.</div>
+            <div class="help-mobile-item"><strong>👆 Arrastra la pantalla:</strong> Gira la cámara a tu alrededor (en Dron, pellizca con 2 dedos para zoom).</div>
+            <div class="help-mobile-item"><strong>🏍 Botones derechos:</strong> Cambia entre <em>A pie</em> y <em>Moto</em>, corre o activa <em>Turbo</em>, salta o toca el <em>Pito</em>.</div>
+            <div class="help-mobile-item"><strong>📱 Tu Celular:</strong> Abre todas tus apps: Trabajos, Recibos, Casa/Dormir, Misiones, Mapa de Kennedy, Tienda y Club.</div>
+            <div class="help-mobile-item"><strong>🏠 Interacciones:</strong> Toca cualquier ventana de Unidad 6–7 para prender su luz o las rejas de portería para abrirlas.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fallback container if WebGL is unavailable -->
+      <div id="webgl-fallback" class="webgl-fallback hidden" role="alert">
+        <div class="hud-panel fallback-card">
+          <h2>Tu navegador no pudo iniciar la escena 3D</h2>
+          <p>Activa WebGL o abre Vida en Kennedy en Chrome / Safari actualizado.</p>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
