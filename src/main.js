@@ -36,6 +36,7 @@ import { buildBogotaStreetDetails } from './world/streetDetails.js';
 import { buildBogotaUrbanFurniture } from './world/bogotaUrbanFurniture.js';
 import { buildBogotaTreesAndParks } from './world/bogotaTreesAndParks.js';
 import { buildBogotaStorefrontsAndMetro } from './world/bogotaStorefrontsAndMetro.js';
+import { buildBogotaTrafficSystem } from './world/bogotaTrafficSystem.js';
 import { createApartmentHome } from './world/apartmentHome.js';
 import { createPlayableJobs } from './world/playableJobs.js';
 import { createFuelStationAndChat } from './world/fuelAndChat.js';
@@ -161,6 +162,7 @@ function init() {
   const urbanFurniture = buildBogotaUrbanFurniture(siteGroup, maxAnisotropy);
   buildBogotaTreesAndParks(siteGroup, maxAnisotropy);
   const storefrontsMetro = buildBogotaStorefrontsAndMetro(siteGroup, maxAnisotropy);
+  const bogotaTraffic = buildBogotaTrafficSystem(siteGroup);
   const optStats = optimizeStaticWorld(siteGroup, clickableMeshes);
   optStats.batchedWindows = batchedWindows.removedCount;
 
@@ -1456,6 +1458,7 @@ function init() {
     streetDetails.updateNight(timeInfo.nightFactor);
     urbanFurniture.update(dt, elapsed, timeInfo.nightFactor);
     storefrontsMetro.update(dt, elapsed, timeInfo.nightFactor);
+    bogotaTraffic.update(dt, elapsed, timeInfo.nightFactor);
     const gpsEnabled = !life.hasServiceCut('internet');
     miniGame.update(dt, elapsed, pLoc, gpsEnabled);
     weatherLife.update(dt, elapsed, camera.position);

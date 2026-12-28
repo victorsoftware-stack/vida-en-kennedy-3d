@@ -122,34 +122,60 @@ export function createSkyAndLighting(scene, renderer = null) {
       void main() {
         vec3 dir = normalize(vWorldPos);
         float h = clamp(dir.y, 0.0, 1.0);
-        float grad = pow(h, 0.54);
+        float grad = pow(h, 0.48);
         vec3 sky = mix(uHorizonColor, uZenithColor, grad);
 
-        float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-        float sunHalo = pow(sunAmt, 14.0) * (1.0 - uNightFactor * 0.9);
-        float sunDisc = smoothstep(0.9965, 0.9988, sunAmt) * (1.0 - uNightFactor);
-        sky += uSunColor * sunHalo * 0.44;
-        sky += vec3(1.0, 0.97, 0.88) * sunDisc * 1.35;
+        // Soft Andean savanna horizon atmospheric scattering belt
+        float horizonBelt = exp(-abs(dir.y) * 9.5);
+        vec3 beltColor = mix(vec3(0.95, 0.96, 0.98), uSunColor, 0.35);
+        sky = mix(sky, beltColor, horizonBelt * (1.0 - uNightFactor * 0.72) * 0.38);
 
-        // Fast 3-octave Bogotá cumulus clouds
-        if (dir.y > 0.03) {
-          vec2 cloudUv = dir.xz / (dir.y + 0.22) * 1.15 + vec2(uTime * 0.0032, uTime * 0.0012);
-          float c = fbm(cloudUv);
-          float c2 = fbm(cloudUv * 2.05 - vec2(1.7, 3.2));
-          float cloudDensity = smoothstep(0.40, 0.76, c) * smoothstep(0.03, 0.22, dir.y);
-          vec3 cloudBright = mix(vec3(0.97, 0.98, 0.99), uSunColor, 0.22);
-          vec3 cloudShade = mix(vec3(0.66, 0.71, 0.78), uSunColor * 0.8, 0.14);
-          vec3 cloudCol = mix(cloudShade, cloudBright, smoothstep(0.32, 0.72, c2));
-          cloudCol = mix(cloudCol, vec3(0.14, 0.18, 0.26), uNightFactor * 0.86);
-          sky = mix(sky, cloudCol, cloudDensity * 0.76);
+        vec3 sunDirN = normalize(uSunDir);
+        float sunAmt = max(dot(dir, sunDirN), 0.0);
+        float sunHalo = pow(sunAmt, 10.0) * (1.0 - uNightFactor * 0.92);
+        float sunDisc = smoothstep(0.9962, 0.9988, sunAmt) * (1.0 - uNightFactor);
+        sky += uSunColor * sunHalo * 0.48;
+        sky += vec3(1.0, 0.97, 0.89) * sunDisc * 1.45;
+
+        // Glowing Andean night moon opposite the sun
+        if (uNightFactor > 0.06) {
+          vec3 moonDir = normalize(vec3(-sunDirN.x * 0.85, 0.52, -sunDirN.z * 0.85 - 0.25));
+          float moonAmt = max(dot(dir, moonDir), 0.0);
+          float moonHalo = pow(moonAmt, 18.0) * uNightFactor;
+          float moonDisc = smoothstep(0.9974, 0.9989, moonAmt) * uNightFactor;
+          sky += vec3(0.62, 0.76, 0.95) * moonHalo * 0.38;
+          sky += vec3(0.94, 0.96, 1.0) * moonDisc * 1.15;
         }
 
-        if (uNightFactor > 0.05 && dir.y > 0.08) {
-          vec2 starUv = floor(dir.xz / (dir.y + 0.35) * 190.0);
+        // Two-layer Bogotá Savanna clouds: sculpted cumulus + high wispy Andean cirrus
+        if (dir.y > 0.025) {
+          float fadeLow = smoothstep(0.025, 0.18, dir.y);
+          vec2 uvLow = dir.xz / (dir.y + 0.24) * 1.18 + vec2(uTime * 0.0042, uTime * 0.0016);
+          float baseC = fbm(uvLow);
+          float detailC = fbm(uvLow * 2.15 - vec2(1.9, 2.8) + vec2(uTime * 0.0018, 0.0));
+          float cumulus = smoothstep(0.39, 0.74, baseC * 0.72 + detailC * 0.28) * fadeLow;
+
+          // High altitude wispy cirrus streaks
+          vec2 uvHigh = dir.xz / (dir.y + 0.45) * 2.4 + vec2(uTime * 0.0022, -uTime * 0.0014);
+          float cirrus = smoothstep(0.56, 0.84, fbm(uvHigh * vec2(1.8, 0.75))) * smoothstep(0.12, 0.45, dir.y) * 0.32;
+
+          // Sunlit silver-gold lining on cloud edges facing the sun
+          float rimLight = pow(sunAmt, 4.0) * (1.0 - uNightFactor * 0.85);
+          vec3 cloudBright = mix(vec3(0.98, 0.99, 1.0), uSunColor, 0.28 + rimLight * 0.38);
+          vec3 cloudShade = mix(vec3(0.58, 0.65, 0.74), uSunColor * 0.78, 0.18);
+          vec3 cloudCol = mix(cloudShade, cloudBright, smoothstep(0.28, 0.74, detailC + rimLight * 0.24));
+          cloudCol = mix(cloudCol, vec3(0.14, 0.19, 0.28), uNightFactor * 0.84);
+
+          sky = mix(sky, cloudCol, clamp(cumulus * 0.82 + cirrus * 0.55, 0.0, 0.88));
+        }
+
+        // Crisp high-altitude Bogotá night starfield
+        if (uNightFactor > 0.05 && dir.y > 0.06) {
+          vec2 starUv = floor(dir.xz / (dir.y + 0.32) * 210.0);
           float s = hash(starUv);
-          float twinkle = 0.65 + 0.35 * sin(uTime * 1.8 + s * 40.0);
-          float star = smoothstep(0.9945, 0.9995, s) * twinkle * smoothstep(0.08, 0.38, dir.y);
-          sky += vec3(0.92, 0.95, 1.0) * star * uNightFactor * 0.9;
+          float twinkle = 0.62 + 0.38 * sin(uTime * 2.1 + s * 45.0);
+          float star = smoothstep(0.9935, 0.9994, s) * twinkle * smoothstep(0.06, 0.32, dir.y);
+          sky += vec3(0.92, 0.96, 1.0) * star * uNightFactor * 0.95;
         }
 
         if (dir.y < 0.0) {
@@ -231,7 +257,19 @@ export function createSkyAndLighting(scene, renderer = null) {
 
   const frontRidge = buildMountainLayer({ distX: 590, spanZ: 1480, baseHeight: 82, color: '#335340', seed: 0.8, depth: 32 });
   const backRidge = buildMountainLayer({ distX: 685, spanZ: 1650, baseHeight: 118, color: '#405b54', seed: 2.3, depth: 40 });
-  cerrosGroup.add(frontRidge.mesh, backRidge.mesh);
+  // Iconic white Santuario de Monserrate atop the eastern ridge (glows warmly at night!)
+  const monserrateMat = new THREE.MeshStandardMaterial({
+    color: '#f8f6f0',
+    emissive: new THREE.Color('#ffda8a'),
+    emissiveIntensity: 0.18,
+    roughness: 0.55,
+    fog: false,
+  });
+  const monserrateChapel = new THREE.Mesh(new THREE.BoxGeometry(8, 12, 18), monserrateMat);
+  monserrateChapel.position.set(594, 102, -88);
+  monserrateChapel.matrixAutoUpdate = false;
+  monserrateChapel.updateMatrix();
+  cerrosGroup.add(frontRidge.mesh, backRidge.mesh, monserrateChapel);
   cerrosGroup.matrixAutoUpdate = false;
   cerrosGroup.updateMatrix();
   scene.add(cerrosGroup);
@@ -410,6 +448,7 @@ export function createSkyAndLighting(scene, renderer = null) {
     }
     frontRidge.mat.color.copy(cFrontRidge);
     backRidge.mat.color.copy(cBackRidge);
+    monserrateMat.emissiveIntensity = 0.14 + goldenT * 0.55 + nightFactor * 1.65;
 
     cachedInfo = {
       hour,
