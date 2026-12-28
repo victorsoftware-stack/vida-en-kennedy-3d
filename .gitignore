@@ -13,4 +13,6 @@ dist/
 .gitconfig
 .gradle/
 .local/
+.npm/
 .profile
+victorsoftware-stack/

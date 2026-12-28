@@ -33,6 +33,10 @@ import { initMonetizationHub } from './world/monetizationHub.js';
 import { createBogotaEventsAndNeighbors } from './world/bogotaEventsAndNeighbors.js';
 import { optimizeStaticWorld, batchWindowMeshes } from './world/sceneOptimizer.js';
 import { buildBogotaStreetDetails } from './world/streetDetails.js';
+import { createApartmentHome } from './world/apartmentHome.js';
+import { createPlayableJobs } from './world/playableJobs.js';
+import { createFuelStationAndChat } from './world/fuelAndChat.js';
+import { createOnboardingAndAchievements } from './world/onboardingAndAchievements.js';
 
 function init() {
   const canvas = document.getElementById('world-canvas');
@@ -149,7 +153,7 @@ function init() {
     ...eastMandalay.clickableMeshes,
   ].filter((m) => !batchedWindows.removedMeshes?.has(m));
 
-  buildBogotaStreetDetails(siteGroup);
+  const streetDetails = buildBogotaStreetDetails(siteGroup, maxAnisotropy);
   const optStats = optimizeStaticWorld(siteGroup, clickableMeshes);
   optStats.batchedWindows = batchedWindows.removedCount;
 
@@ -210,6 +214,8 @@ function init() {
   const hudMoney = document.getElementById('hud-money');
   const hudEnergy = document.getElementById('hud-energy');
   const hudEnergyFill = document.getElementById('hud-energy-fill');
+  const hudFuelChip = document.getElementById('hud-fuel-chip');
+  const hudFuel = document.getElementById('hud-fuel');
   const hudDay = document.getElementById('hud-day');
   const hudClock = document.getElementById('hud-clock');
   const hudPeriod = document.getElementById('hud-period');
@@ -220,9 +226,22 @@ function init() {
   const phoneDayChip = document.getElementById('phone-day-chip');
   const phoneBadge = document.getElementById('phone-badge');
   const appBillsBadge = document.getElementById('app-bills-badge');
+  const btnPhoneAch = document.getElementById('btn-phone-ach');
   const mobileGoalPill = document.getElementById('mobile-goal-pill');
   const mobileGoalText = document.getElementById('mobile-goal-text');
   const mobileMissionPill = document.getElementById('mobile-mission-pill');
+
+  let lastFuelPct = 100;
+  let lastHudMode = 'thirdPerson';
+  function syncFuelHud(mode = lastHudMode, fuelVal = lastFuelPct) {
+    lastHudMode = mode;
+    lastFuelPct = fuelVal;
+    if (!hudFuelChip || !hudFuel) return;
+    const pct = Math.max(0, Math.min(100, Math.round(fuelVal)));
+    hudFuel.textContent = `${pct}%`;
+    hudFuelChip.classList.toggle('hidden', !(mode === 'moto' || pct <= 25));
+    hudFuelChip.classList.toggle('low', pct <= 20);
+  }
 
   const phoneModal = document.getElementById('phone-modal');
   const missionsModal = document.getElementById('missions-modal');
@@ -312,6 +331,7 @@ function init() {
   function syncMobileControlsForMode(m) {
     modeButtons.forEach((b) => b.classList.toggle('active', b.dataset.mode === m));
     if (m === 'drone') floorIndicator?.classList.add('hidden');
+    syncFuelHud(m);
 
     if (m === 'moto') {
       if (icoActMode) icoActMode.innerHTML = ACTION_SVGS.walk;
@@ -385,10 +405,14 @@ function init() {
 
   let hasActiveMission = false;
   let bogotaLife = null;
+  let onbAch = null;
+  let fuelChat = null;
+  let apartment = null;
+  let playableJobs = null;
   const miniGame = createMiniGame(siteGroup, {
     onToast: showToast,
     onSound: (freq) => sound.playClick(freq),
-    onComplete: ({ title, points, streak, basePay }) => {
+    onComplete: ({ type, title, points, streak, basePay }) => {
       const ev = bogotaLife?.getActiveEvent?.();
       const mult = ev?.payMult || 1.0;
       const bonus = ev?.extraBonusCOP || 0;
@@ -401,6 +425,8 @@ function init() {
         mood: moodGain,
         reason: `¡${title}! +${formatCOP(totalPay)}${bonusTxt} · +${points} pts (x${streak})`,
       });
+      if (type === 'picap' || type === 'uber') onbAch?.unlock('job');
+      else onbAch?.unlock('delivery');
     },
     onUpdate: (st) => {
       if (gameScoreEl) gameScoreEl.textContent = `${st.score} pts`;
@@ -577,9 +603,10 @@ function init() {
       if (phoneMood) phoneMood.textContent = `${st.mood}%`;
       if (phoneDayChip) phoneDayChip.textContent = dayStr;
 
+      syncFuelHud(controller.getMode(), typeof st.fuel === 'number' ? st.fuel : 100);
       renderLifeBills(st.paidBills);
 
-      // Update overdue badges & daily objective pill safely after initialization
+      // Update overdue badges, achievements & daily objective pill safely after initialization
       setTimeout(() => {
         if (!life) return;
         const overdueCount = life.getOverdueBills().length;
@@ -595,16 +622,74 @@ function init() {
         currentGoalAction = goal.action;
         if (mobileGoalText) mobileGoalText.textContent = goal.text;
         mobileGoalPill?.classList.toggle('urgent', Boolean(goal.urgent));
+        if (Object.keys(st.paidBills || {}).length >= 3) {
+          onbAch?.unlock('bills3');
+        }
       }, 0);
     },
   });
 
-  const avatarShop = initAvatarShop(controller, life, showToast);
+  const avatarShop = initAvatarShop(controller, life, showToast, () => onbAch?.unlock('shop'));
   const fullMap = initFullMap(controller, showToast);
   const monetizationHub = initMonetizationHub(controller, life, showToast);
 
+  fuelChat = createFuelStationAndChat({
+    siteGroup,
+    maxAnisotropy,
+    life,
+    controller,
+    onRefuel: () => onbAch?.unlock('fuel'),
+    onSound: (f) => sound.playClick(f),
+  });
+
+  onbAch = createOnboardingAndAchievements({
+    life,
+    onToast: showToast,
+    onSound: (f) => sound.playClick(f),
+    onChatAlert: (opts) => fuelChat?.showChatNotification(opts),
+    onBadgeUpdate: (done, total) => {
+      if (btnPhoneAch) btnPhoneAch.textContent = `🏆 Logros ${done}/${total}`;
+    },
+  });
+
+  function handleSleepNextDay() {
+    life.sleepNextDay();
+    bogotaLife?.triggerRandomEvent();
+    const upcoming = life.getUpcomingBills();
+    if (upcoming.length > 0) {
+      const b = upcoming[0];
+      fuelChat?.showChatNotification({
+        sender: '🧾 Recordatorio Recibo',
+        icon: '📱',
+        text: `${b.title} (${formatCOP(b.cost)}) vence el día ${b.due}. Toca para pagar.`,
+        onClick: () => openLifeModal('bills'),
+      });
+    }
+  }
+
+  apartment = createApartmentHome({
+    siteGroup,
+    life,
+    avatarShop,
+    onSleep: handleSleepNextDay,
+    onActionDone: (kind) => {
+      if (kind === 'home') onbAch?.unlock('home');
+    },
+    onSound: (f) => sound.playClick(f),
+  });
+
+  playableJobs = createPlayableJobs({
+    life,
+    miniGame,
+    controller,
+    onToast: showToast,
+    onSound: (f) => sound.playClick(f),
+    onJobDone: () => onbAch?.unlock('job'),
+  });
+
   const phoneEventChip = document.getElementById('phone-event-chip');
   const btnWeatherRain = document.getElementById('btn-weather-rain');
+  let bogotaReady = false;
   bogotaLife = createBogotaEventsAndNeighbors({
     siteGroup,
     weatherLife,
@@ -613,12 +698,28 @@ function init() {
     miniGame,
     controller,
     onToast: showToast,
+    onTalk: () => onbAch?.unlock('neighbor'),
     onEventChange: (ev) => {
       if (phoneEventChip) phoneEventChip.textContent = ev.short;
       if (phoneWeatherTag) phoneWeatherTag.textContent = ev.rain ? '🌧' : ev.icon;
       btnWeatherRain?.setAttribute('aria-pressed', String(Boolean(ev.rain)));
+      if (bogotaReady && (ev.id === 'aguacero' || ev.id === 'trancon')) {
+        fuelChat?.showChatNotification({
+          sender: ev.id === 'aguacero' ? '🌧 Alerta Clima Kennedy' : '🚦 Tránsito Av. Américas',
+          icon: ev.icon,
+          text:
+            ev.id === 'aguacero'
+              ? '¡Aguacero en Techo! Domicilios pagan +30% extra hoy.'
+              : 'Trancón en la 78B: bono extra en entregas en moto.',
+          onClick: () => {
+            closeAllModals();
+            missionsModal?.classList.remove('hidden');
+          },
+        });
+      }
     },
   });
+  bogotaReady = true;
 
   document.getElementById('btn-event-next')?.addEventListener('click', () => {
     bogotaLife.triggerRandomEvent();
@@ -635,6 +736,10 @@ function init() {
     fullMap.close();
     monetizationHub.close();
     bogotaLife?.closeDialog();
+    apartment?.close();
+    onbAch?.closeAchievements();
+    onbAch?.closeOnboarding();
+    playableJobs?.stopMiniGame();
   }
 
   function openCommunityModal() {
@@ -677,9 +782,30 @@ function init() {
     if (e.target === phoneModal) phoneModal.classList.add('hidden');
   });
 
+  document.getElementById('btn-phone-apt')?.addEventListener('click', () => {
+    closeAllModals();
+    apartment?.open();
+  });
+  document.getElementById('btn-phone-ach')?.addEventListener('click', () => {
+    closeAllModals();
+    onbAch?.openAchievements();
+  });
+  document.getElementById('btn-replay-onboarding')?.addEventListener('click', () => {
+    closeAllModals();
+    onbAch?.openOnboarding(true);
+    sound.playClick(620);
+  });
+  document.getElementById('btn-goto-fuel')?.addEventListener('click', () => {
+    closeAllModals();
+    fuelChat?.goToGasStation();
+    sound.playClick(640);
+    showToast('Estación de Gasolina · Av. Calle 3 / Cra. 78');
+  });
+
   document.getElementById('btn-mobile-map')?.addEventListener('click', () => {
     closeAllModals();
     fullMap.open();
+    onbAch?.unlock('explorer');
     sound.playClick(580);
   });
 
@@ -693,6 +819,14 @@ function init() {
       closeAllModals();
       missionsModal?.classList.remove('hidden');
       sound.playClick(620);
+    } else if (currentGoalAction === 'fuel') {
+      closeAllModals();
+      fuelChat?.goToGasStation();
+      sound.playClick(620);
+      showToast('Estación de Gasolina · Av. Calle 3');
+    } else if (currentGoalAction === 'home') {
+      closeAllModals();
+      apartment?.open();
     } else {
       openLifeModal(currentGoalAction);
     }
@@ -710,6 +844,7 @@ function init() {
   document.getElementById('app-map')?.addEventListener('click', () => {
     closeAllModals();
     fullMap.open();
+    onbAch?.unlock('explorer');
     sound.playClick(600);
   });
   document.getElementById('app-shop')?.addEventListener('click', () => {
@@ -760,20 +895,17 @@ function init() {
     if (!lifeJobsList) return;
     lifeJobsList.innerHTML = '';
     LIFE_JOBS.forEach((j) => {
+      const modeTag = j.id === 'picap' || j.id === 'uber' ? '🗺 Ruta 3D' : '🎮 Minijuego 10s';
       const row = document.createElement('div');
       row.className = 'comm-item';
-      row.innerHTML = `<div><strong>${j.title}</strong><span>${j.place} · +${formatCOP(j.pay)} · ${j.energy}%⚡</span></div>`;
+      row.innerHTML = `<div><strong>${j.title}</strong><span>${j.place} · ${modeTag} · ~${formatCOP(j.pay)}</span></div>`;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'comm-go';
       btn.textContent = 'Trabajar';
       btn.addEventListener('click', () => {
-        const res = life.doJob(j.id);
-        if (res) {
-          const pt = localToWorld(j.u, j.v);
-          controller.focusWorldPoint(pt.x, pt.z);
-          lifeModal?.classList.add('hidden');
-        }
+        lifeModal?.classList.add('hidden');
+        playableJobs?.launchJob(j.id);
       });
       row.appendChild(btn);
       lifeJobsList.appendChild(row);
@@ -802,6 +934,23 @@ function init() {
   function renderLifeActs() {
     if (!lifeActsList) return;
     lifeActsList.innerHTML = '';
+
+    const aptRow = document.createElement('div');
+    aptRow.className = 'comm-item';
+    aptRow.style.borderColor = 'rgba(92, 224, 141, 0.45)';
+    aptRow.innerHTML =
+      '<div><strong>🏠 Entrar a Mi Apartamento (U6)</strong><span>Cama, nevera con mercado, aseo y clóset</span></div>';
+    const aptBtn = document.createElement('button');
+    aptBtn.type = 'button';
+    aptBtn.className = 'comm-go';
+    aptBtn.textContent = 'Entrar';
+    aptBtn.addEventListener('click', () => {
+      closeAllModals();
+      apartment?.open();
+    });
+    aptRow.appendChild(aptBtn);
+    lifeActsList.appendChild(aptRow);
+
     LIFE_ACTIVITIES.forEach((a) => {
       const costTxt = a.cost > 0 ? `-${formatCOP(a.cost)}` : 'Gratis';
       const row = document.createElement('div');
@@ -828,10 +977,7 @@ function init() {
   lifeModal?.addEventListener('click', (e) => {
     if (e.target === lifeModal) lifeModal.classList.add('hidden');
   });
-  document.getElementById('btn-life-sleep')?.addEventListener('click', () => {
-    life.sleepNextDay();
-    bogotaLife?.triggerRandomEvent();
-  });
+  document.getElementById('btn-life-sleep')?.addEventListener('click', handleSleepNextDay);
   lifeTabs.forEach((tab) => {
     tab.addEventListener('click', () => selectLifeTab(tab.dataset.ltab));
   });
@@ -1212,7 +1358,10 @@ function init() {
   };
 
   if (loadingBar) loadingBar.style.width = '100%';
-  setTimeout(() => loadingScreen?.classList.add('is-done'), 260);
+  setTimeout(() => {
+    loadingScreen?.classList.add('is-done');
+    setTimeout(() => onbAch?.openOnboarding(false), 650);
+  }, 260);
 
   const settingsPerfSub = document.getElementById('settings-perf-sub');
   let lastTime = performance.now();
@@ -1250,10 +1399,13 @@ function init() {
     techoWest.update(dt, elapsed, timeInfo.nightFactor);
     techoMilitary.update(dt, elapsed, timeInfo.nightFactor);
     eastMandalay.update(dt, elapsed, timeInfo.nightFactor);
+    streetDetails.updateNight(timeInfo.nightFactor);
     const gpsEnabled = !life.hasServiceCut('internet');
     miniGame.update(dt, elapsed, pLoc, gpsEnabled);
     weatherLife.update(dt, elapsed, camera.position);
     bogotaLife?.update(dt, elapsed, pLoc, controller.getMode());
+    apartment?.update(elapsed, pLoc, controller.getMode());
+    fuelChat?.update(dt, elapsed, pLoc, controller.getMode(), timeInfo.nightFactor);
     kennedyBlockA.updateVisibility?.(dt, pLoc, controller.getMode());
     community.updateNightLights(timeInfo.nightFactor);
     sound.update(dt, timeInfo.nightFactor);

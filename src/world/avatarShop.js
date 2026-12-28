@@ -46,7 +46,7 @@ function saveShopState(state) {
   }
 }
 
-export function initAvatarShop(controller, life, onToast) {
+export function initAvatarShop(controller, life, onToast, onPurchase) {
   const state = loadShopState();
   let activeCat = 'ropa';
 
@@ -145,6 +145,7 @@ export function initAvatarShop(controller, life, onToast) {
             : false;
           if (!ok) return;
           state.owned.push(it.id);
+          onPurchase?.(it);
         } else {
           onToast?.(`Equipado: ${it.name}`);
         }

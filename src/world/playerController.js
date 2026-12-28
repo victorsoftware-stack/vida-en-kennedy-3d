@@ -413,6 +413,7 @@ export function createPlayerController({
   let motoSpeed = 0;
   let motoYaw = initPoi.walkYaw;
   let motoLean = 0;
+  let fuelEmpty = false;
 
   const keys = new Set();
   const touchInput = { forward: false, back: false, left: false, right: false };
@@ -667,9 +668,9 @@ export function createPlayerController({
     }
 
     if (mode === 'moto') {
-      const turbo = keys.has('ShiftLeft') || keys.has('ShiftRight') || touchSprint;
-      const maxSpeed = turbo ? 26 : 18.5;
-      const accel = turbo ? 24 : 16;
+      const turbo = !fuelEmpty && (keys.has('ShiftLeft') || keys.has('ShiftRight') || touchSprint);
+      const maxSpeed = fuelEmpty ? 7.2 : turbo ? 26 : 18.5;
+      const accel = fuelEmpty ? 8.0 : turbo ? 24 : 16;
 
       if (moveFwd > 0.05) motoSpeed += accel * moveFwd * dt;
       else if (moveFwd < -0.05) motoSpeed += 20 * moveFwd * dt;
@@ -846,6 +847,11 @@ export function createPlayerController({
     setTouchAltitude,
     setMotoColor,
     setAvatarStyle,
+    getMotoSpeed: () => motoSpeed,
+    isTurboActive: () => !fuelEmpty && (keys.has('ShiftLeft') || keys.has('ShiftRight') || touchSprint),
+    setFuelEmpty: (empty) => {
+      fuelEmpty = Boolean(empty);
+    },
     wasDrag: () => dragDistance > 6,
     getPlayerPos: () => playerPos,
     getPlayerLocalPos: () => worldToLocal(playerPos.x, playerPos.z),

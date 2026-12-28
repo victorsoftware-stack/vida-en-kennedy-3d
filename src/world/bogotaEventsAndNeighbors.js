@@ -259,6 +259,7 @@ export function createBogotaEventsAndNeighbors({
   controller,
   onToast,
   onEventChange,
+  onTalk,
 }) {
   // Spawn named 3D neighbors in Barrio Techo
   const neighborMeshes = NEIGHBORS.map((n) => {
@@ -399,6 +400,7 @@ export function createBogotaEventsAndNeighbors({
 
     dialogBackdrop.classList.remove('hidden');
     sound.playClick(640);
+    onTalk?.(n);
   }
 
   talkBtn.addEventListener('click', (e) => {

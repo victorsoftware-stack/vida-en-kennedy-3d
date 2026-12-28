@@ -363,6 +363,23 @@ export function createMiniGame(siteGroup, { onUpdate, onToast, onSound, onComple
     onToast?.(`${title}: sigue la baliza hacia ${label}`);
   }
 
+  function startCustomRoute({ type = 'picap', title, steps = [], seconds = 95, rewardCOP = 35000 }) {
+    if (!steps.length) return;
+    activeMission = {
+      type,
+      title,
+      timeLeft: seconds,
+      totalTime: seconds,
+      rewardCOP,
+      stepIdx: 0,
+      steps,
+    };
+    placeBeaconForCurrentStep();
+    emitState();
+    onSound?.(700);
+    onToast?.(`${title}: ${steps[0].label}`);
+  }
+
   function getActiveTarget() {
     if (!activeMission) return null;
     const step = activeMission.steps[activeMission.stepIdx];
@@ -374,6 +391,7 @@ export function createMiniGame(siteGroup, { onUpdate, onToast, onSound, onComple
     startParkCircuit,
     startSitpRoute,
     startWaypointMission,
+    startCustomRoute,
     cancelMission,
     getActiveTarget,
     isActive: () => Boolean(activeMission),

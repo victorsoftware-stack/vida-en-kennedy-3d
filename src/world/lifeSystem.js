@@ -144,6 +144,9 @@ function defaultState() {
     rep: 60,
     day: 1,
     paidBills: {},
+    fuel: 100,
+    groceriesLeft: 3,
+    homeClean: true,
   };
 }
 
@@ -226,14 +229,87 @@ export function createLifeSystem({ onUpdate, onToast, onSound }) {
     state.energy = clamp(state.energy + act.energy);
     state.mood = clamp(state.mood + act.mood);
     state.rep = clamp(state.rep + act.rep);
+    if (actId === 'mercado') state.groceriesLeft = Math.min(12, (state.groceriesLeft || 0) + 6);
+    if (actId === 'limpiar') state.homeClean = true;
     emit();
     onSound?.(700);
     onToast?.(`${act.title} completado`);
     return act;
   }
 
+  function eatFromFridge() {
+    if ((state.groceriesLeft || 0) <= 0) {
+      onSound?.(240);
+      onToast?.('Nevera vacía. Haz mercado en Coratiendas (Mandalay).');
+      return false;
+    }
+    state.groceriesLeft -= 1;
+    state.energy = clamp(state.energy + 28);
+    state.mood = clamp(state.mood + 10);
+    emit();
+    onSound?.(740);
+    onToast?.(`Almorzaste en tu apto (+28%⚡ · quedan ${state.groceriesLeft} porciones)`);
+    return true;
+  }
+
+  function cleanApartment() {
+    if (state.homeClean) {
+      onToast?.('Tu apartamento en Unidad 6 ya está limpiecito.');
+      return false;
+    }
+    if (state.energy < 12) {
+      onSound?.(240);
+      onToast?.('Estás sin energía para hacer aseo. Come o duerme primero.');
+      return false;
+    }
+    state.homeClean = true;
+    state.energy = clamp(state.energy - 12);
+    state.mood = clamp(state.mood + 20);
+    state.rep = clamp(state.rep + 8);
+    emit();
+    onSound?.(780);
+    onToast?.('¡Apartamento reluciente! +20% ánimo');
+    return true;
+  }
+
+  let fuelFloat = typeof state.fuel === 'number' ? state.fuel : 100;
+  function consumeFuel(amount) {
+    if (amount <= 0 || fuelFloat <= 0) return fuelFloat;
+    const prevInt = Math.round(fuelFloat);
+    fuelFloat = Math.max(0, fuelFloat - amount);
+    const nextInt = Math.round(fuelFloat);
+    if (nextInt !== prevInt) {
+      state.fuel = nextInt;
+      emit();
+    }
+    return fuelFloat;
+  }
+
+  function refuelMoto(cost = 25000) {
+    if (state.fuel >= 98) {
+      onToast?.('El tanque de tu moto ya está lleno.');
+      return false;
+    }
+    if (state.moneyCOP < cost) {
+      onSound?.(240);
+      onToast?.(`Necesitas ${formatCOP(cost)} para tanquear la moto.`);
+      return false;
+    }
+    state.moneyCOP -= cost;
+    fuelFloat = 100;
+    state.fuel = 100;
+    emit();
+    onSound?.(820);
+    onToast?.(`⛽ ¡Tanque lleno! (-${formatCOP(cost)})`);
+    return true;
+  }
+
   function getOverdueBills() {
     return LIFE_BILLS.filter((b) => state.day > b.due && !state.paidBills[b.id]);
+  }
+
+  function getUpcomingBills() {
+    return LIFE_BILLS.filter((b) => !state.paidBills[b.id] && b.due >= state.day && b.due - state.day <= 1);
   }
 
   function hasServiceCut(billId) {
@@ -245,8 +321,9 @@ export function createLifeSystem({ onUpdate, onToast, onSound }) {
   function sleepNextDay() {
     state.day = state.day >= 30 ? 1 : state.day + 1;
     if (state.day === 1) state.paidBills = {};
+    if (state.day % 2 === 0) state.homeClean = false;
     state.energy = 100;
-    state.mood = clamp(state.mood + 8);
+    state.mood = clamp(state.mood + (state.homeClean ? 10 : 4));
     emit();
     const overdue = getOverdueBills();
     if (overdue.length > 0) {
@@ -294,11 +371,18 @@ export function createLifeSystem({ onUpdate, onToast, onSound }) {
         action: 'bills',
       };
     }
+    if (state.fuel <= 18) {
+      return {
+        urgent: true,
+        text: '⛽ Gasolina en reserva · Tanquea en Av. Calle 3',
+        action: 'fuel',
+      };
+    }
     if (state.energy <= 25) {
       return {
         urgent: true,
-        text: 'Energía baja · Come algo o duerme en tu celular',
-        action: 'acts',
+        text: 'Energía baja · Come en tu apto o duerme',
+        action: 'home',
       };
     }
     const nextBill = LIFE_BILLS.find((b) => !state.paidBills[b.id]);
@@ -311,7 +395,7 @@ export function createLifeSystem({ onUpdate, onToast, onSound }) {
     }
     return {
       urgent: false,
-      text: '¡Todos los recibos al día! Haz domicilios o mejora tu estilo en la Tienda',
+      text: '¡Todos los recibos al día! Haz domicilios o estrena pinta en la Tienda',
       action: 'missions',
     };
   }
@@ -321,10 +405,15 @@ export function createLifeSystem({ onUpdate, onToast, onSound }) {
   return {
     getState: () => ({ ...state, dayName: DAY_NAMES[(state.day - 1) % DAY_NAMES.length] }),
     getOverdueBills,
+    getUpcomingBills,
     hasServiceCut,
     getDailyGoal,
     spendMoney,
     addReward,
+    consumeFuel,
+    refuelMoto,
+    eatFromFridge,
+    cleanApartment,
     doJob,
     payBill,
     doActivity,
