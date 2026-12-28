@@ -204,10 +204,10 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
   addMedianSegmentEW(-26, 82, -185);
   addMedianSegmentEW(160, 290, -185);
 
-  // Av. Primero de Mayo medians (clear of Ciudad de Cali, Cra. 78B, Hospital bridge, Boyacá)
+  // Av. Primero de Mayo medians (clear of Ciudad de Cali, Metro Línea 1 work zones, Cra. 78B, Hospital bridge, Boyacá)
   addMedianSegmentEW(-445, -355, 205);
-  addMedianSegmentEW(-315, -58, 205);
-  addMedianSegmentEW(2, 290, 205);
+  addMedianSegmentEW(-315, -222, 205);
+  addMedianSegmentEW(186, 290, 205);
 
   // Av. Ciudad de Cali medians (clear of Américas, Biblioteca Tintal station/bridge, 1.º de Mayo)
   addMedianSegmentNS(-350, -205, -335);

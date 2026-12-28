@@ -118,6 +118,23 @@ export function initFullMap(controller, onToast) {
     roadLine(-274, -360, -274, 360);
     roadLine(123, -360, 123, 360);
 
+    // Metro de Bogotá · Línea 1 (Obra elevada en Av. Primero de Mayo)
+    ctx.save();
+    ctx.strokeStyle = '#19a35b';
+    ctx.lineWidth = 6;
+    ctx.setLineDash([8, 5]);
+    ctx.beginPath();
+    ctx.moveTo(toX(-215), toY(205));
+    ctx.lineTo(toX(-60), toY(205));
+    ctx.moveTo(toX(22), toY(205));
+    ctx.lineTo(toX(180), toY(205));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#ffd447';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText('🚇 OBRA METRO LÍNEA 1 · AV. 1.º DE MAYO', toX(-195), toY(196));
+    ctx.restore();
+
     // Barrio Techo Core
     ctx.fillStyle = 'rgba(255, 212, 71, 0.14)';
     ctx.strokeStyle = 'rgba(255, 212, 71, 0.65)';
@@ -162,11 +179,34 @@ export function initFullMap(controller, onToast) {
     ctx.fillText('O ← Río Bogotá', 10, H / 2);
   }
 
+  const FEATURED_LANDMARKS = [
+    { nombre: '🚇 Obra Metro · Av. 1.º de Mayo (Oeste)', upz: 'Metro Línea 1 · Hospital Kennedy', u: -115, v: 184, color: '#19a35b' },
+    { nombre: '🚇 Obra Metro · Estación Kennedy (Este)', upz: 'Metro Línea 1 · Av. 1.º de Mayo', u: 96, v: 184, color: '#19a35b' },
+    { nombre: '🏛️ Monumento a las Banderas', upz: 'Glorieta Av. de las Américas', u: -66, v: -165, color: '#3b82f6' },
+    { nombre: '🌮 Zona Gastronómica Cra. 78B', upz: 'Techo U5 / U7 · Locales y Vitrinas', u: -40, v: 74, color: '#f59e0b' },
+    { nombre: '🥖 Panadería La Espiguita · U2', upz: 'Cra. 78f · Comercio Techo II', u: -134, v: 46, color: '#ea580c' },
+    { nombre: '🛒 Coratiendas & FX Gym · Mandalay', upz: 'Av. Calle 3 · Mandalay', u: 78, v: -52, color: '#0ea5e9' },
+  ];
+
   function renderList() {
     const q = searchText.trim().toLowerCase();
+    const featured = FEATURED_LANDMARKS.filter(
+      (f) => !q || f.nombre.toLowerCase().includes(q) || f.upz.toLowerCase().includes(q)
+    );
     const filtered = barrios.filter((b) => !q || b.nombre.toLowerCase().includes(q) || b.upz.toLowerCase().includes(q));
-    listEl.innerHTML = filtered
-      .map(
+    listEl.innerHTML = [
+      ...featured.map(
+        (f) => `
+      <button type="button" class="fullmap-item" data-u="${f.u}" data-v="${f.v}" data-name="${f.nombre}">
+        <span class="fullmap-dot" style="background:${f.color};"></span>
+        <span class="fullmap-item-txt">
+          <strong>${f.nombre}</strong>
+          <small>${f.upz}</small>
+        </span>
+      </button>
+    `
+      ),
+      ...filtered.map(
         (b) => `
       <button type="button" class="fullmap-item" data-u="${b.u}" data-v="${b.v}" data-name="${b.nombre}">
         <span class="fullmap-dot" style="background:${UPZ_COLORS[b.upz] || '#8aa1b1'};"></span>
@@ -176,8 +216,8 @@ export function initFullMap(controller, onToast) {
         </span>
       </button>
     `
-      )
-      .join('');
+      ),
+    ].join('');
     listEl.querySelectorAll('button').forEach((el) => {
       el.onclick = () => goToLocal(Number(el.dataset.u), Number(el.dataset.v), el.dataset.name);
     });
