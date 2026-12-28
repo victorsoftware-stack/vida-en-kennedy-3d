@@ -33,6 +33,7 @@ import { initMonetizationHub } from './world/monetizationHub.js';
 import { createBogotaEventsAndNeighbors } from './world/bogotaEventsAndNeighbors.js';
 import { optimizeStaticWorld, batchWindowMeshes } from './world/sceneOptimizer.js';
 import { buildBogotaStreetDetails } from './world/streetDetails.js';
+import { buildBogotaUrbanFurniture } from './world/bogotaUrbanFurniture.js';
 import { createApartmentHome } from './world/apartmentHome.js';
 import { createPlayableJobs } from './world/playableJobs.js';
 import { createFuelStationAndChat } from './world/fuelAndChat.js';
@@ -155,6 +156,7 @@ function init() {
   ].filter((m) => !batchedWindows.removedMeshes?.has(m));
 
   const streetDetails = buildBogotaStreetDetails(siteGroup, maxAnisotropy);
+  const urbanFurniture = buildBogotaUrbanFurniture(siteGroup, maxAnisotropy);
   const optStats = optimizeStaticWorld(siteGroup, clickableMeshes);
   optStats.batchedWindows = batchedWindows.removedCount;
 
@@ -1448,6 +1450,7 @@ function init() {
     techoMilitary.update(dt, elapsed, timeInfo.nightFactor);
     eastMandalay.update(dt, elapsed, timeInfo.nightFactor);
     streetDetails.updateNight(timeInfo.nightFactor);
+    urbanFurniture.update(dt, elapsed, timeInfo.nightFactor);
     const gpsEnabled = !life.hasServiceCut('internet');
     miniGame.update(dt, elapsed, pLoc, gpsEnabled);
     weatherLife.update(dt, elapsed, camera.position);

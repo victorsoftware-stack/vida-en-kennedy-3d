@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vida-kennedy-pwa-v2';
+const CACHE_NAME = 'vida-kennedy-pwa-v3';
 const CORE_SHELL = [
   '/',
   '/index.html',

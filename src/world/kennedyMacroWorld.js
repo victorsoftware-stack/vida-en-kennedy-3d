@@ -52,7 +52,30 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
     metalness: 0.35,
   });
   const parkMat = new THREE.MeshStandardMaterial({ map: grassMap, roughness: 0.96 });
-  const redTmMat = new THREE.MeshStandardMaterial({ color: '#c9231d', roughness: 0.42, metalness: 0.12 });
+  const medianGrassMat = new THREE.MeshStandardMaterial({ color: '#3f6e38', roughness: 0.94 });
+  const redTmMat = new THREE.MeshStandardMaterial({ color: '#c9231d', roughness: 0.42, metalness: 0.14 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: '#454d56', roughness: 0.42, metalness: 0.72 });
+  const bridgeBlueMat = new THREE.MeshStandardMaterial({ color: '#2b5580', roughness: 0.48, metalness: 0.58 });
+  const tmGlassMat = new THREE.MeshStandardMaterial({
+    color: '#6ca2c4',
+    roughness: 0.14,
+    metalness: 0.48,
+    transparent: true,
+    opacity: 0.62,
+  });
+  const tmLightStripMat = new THREE.MeshStandardMaterial({
+    color: '#fff4dc',
+    emissive: new THREE.Color('#ffd480'),
+    emissiveIntensity: 0.2,
+    roughness: 0.3,
+  });
+  const highwayLampGlowMat = new THREE.MeshStandardMaterial({
+    color: '#fff6de',
+    emissive: new THREE.Color('#ffcb74'),
+    emissiveIntensity: 0.15,
+    roughness: 0.25,
+  });
+
   const whiteMat = new THREE.MeshStandardMaterial({ color: '#eae6de', roughness: 0.78 });
   const concreteMat = new THREE.MeshStandardMaterial({
     map: losetaPbr.map,
@@ -121,14 +144,158 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
     siteGroup.add(road);
   };
 
-  // Av. de las Américas (major E-W artery north of Techo)
-  addAvenueEW(-60, -185, 820, 24);
-  // Av. Primero de Mayo (major E-W artery south of Techo)
-  addAvenueEW(-60, 205, 820, 22);
-  // Av. Ciudad de Cali (major N-S artery west of Techo)
-  addAvenueNS(-335, 10, 24, 760);
-  // Av. Boyacá (major N-S eastern limit)
-  addAvenueNS(310, 10, 26, 760);
+  addAvenueEW(-60, -185, 820, 24); // Av. de las Américas
+  addAvenueEW(-60, 205, 820, 22);  // Av. Primero de Mayo
+  addAvenueNS(-335, 10, 24, 760);  // Av. Ciudad de Cali
+  addAvenueNS(310, 10, 26, 760);   // Av. Boyacá
+
+  // =========================================================================
+  // GREEN CURBED MEDIANS + AVENUE TREES + DOUBLE-ARM HIGHWAY LAMPS (Instanced)
+  // =========================================================================
+  const medianTreePts = [];
+  const medianLampPts = [];
+
+  const addMedianSegmentEW = (u1, u2, v) => {
+    const len = u2 - u1;
+    if (len < 12) return;
+    const cu = (u1 + u2) / 2;
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(len, 0.22, 2.5), concreteMat);
+    curb.position.set(cu, 0.11, v);
+    curb.receiveShadow = true;
+    siteGroup.add(curb);
+
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(len - 0.6, 0.26, 1.9), medianGrassMat);
+    strip.position.set(cu, 0.13, v);
+    siteGroup.add(strip);
+
+    for (let u = u1 + 10; u <= u2 - 10; u += 22) {
+      medianTreePts.push([u, v]);
+    }
+    for (let u = u1 + 20; u <= u2 - 14; u += 38) {
+      medianLampPts.push([u, v, true]);
+    }
+  };
+
+  const addMedianSegmentNS = (v1, v2, u) => {
+    const len = v2 - v1;
+    if (len < 12) return;
+    const cv = (v1 + v2) / 2;
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.22, len), concreteMat);
+    curb.position.set(u, 0.11, cv);
+    curb.receiveShadow = true;
+    siteGroup.add(curb);
+
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.26, len - 0.6), medianGrassMat);
+    strip.position.set(u, 0.13, cv);
+    siteGroup.add(strip);
+
+    for (let v = v1 + 10; v <= v2 - 10; v += 24) {
+      medianTreePts.push([u, v]);
+    }
+    for (let v = v1 + 22; v <= v2 - 14; v += 40) {
+      medianLampPts.push([u, v, false]);
+    }
+  };
+
+  // Av. de las Américas medians (clear of Ciudad de Cali, Banderas, Cra. 78B, Mandalay, Boyacá)
+  addMedianSegmentEW(-445, -355, -185);
+  addMedianSegmentEW(-315, -186, -185);
+  addMedianSegmentEW(-76, -58, -185);
+  addMedianSegmentEW(-26, 82, -185);
+  addMedianSegmentEW(160, 290, -185);
+
+  // Av. Primero de Mayo medians (clear of Ciudad de Cali, Cra. 78B, Hospital bridge, Boyacá)
+  addMedianSegmentEW(-445, -355, 205);
+  addMedianSegmentEW(-315, -58, 205);
+  addMedianSegmentEW(2, 290, 205);
+
+  // Av. Ciudad de Cali medians (clear of Américas, Biblioteca Tintal station/bridge, 1.º de Mayo)
+  addMedianSegmentNS(-350, -205, -335);
+  addMedianSegmentNS(-165, -78, -335);
+  addMedianSegmentNS(22, 185, -335);
+  addMedianSegmentNS(225, 365, -335);
+
+  // Av. Boyacá medians (clear of Américas & 1.º de Mayo)
+  addMedianSegmentNS(-350, -205, 310);
+  addMedianSegmentNS(-165, 185, 310);
+  addMedianSegmentNS(225, 365, 310);
+
+  const dummy = new THREE.Object3D();
+
+  // Instanced median trees (trunks + lush Andean crowns = 2 draw calls)
+  const trunkInst = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.18, 0.26, 2.8, 7),
+    new THREE.MeshStandardMaterial({ color: '#5c4632', roughness: 0.92 }),
+    medianTreePts.length
+  );
+  const crownInst = new THREE.InstancedMesh(
+    new THREE.DodecahedronGeometry(1.75, 0),
+    new THREE.MeshStandardMaterial({ color: '#2f6d3a', roughness: 0.88 }),
+    medianTreePts.length
+  );
+  medianTreePts.forEach(([u, v], idx) => {
+    const scale = 0.85 + ((idx * 17) % 10) * 0.04;
+    dummy.position.set(u, 1.55 * scale, v);
+    dummy.rotation.set(0, idx * 0.9, 0);
+    dummy.scale.set(scale, scale, scale);
+    dummy.updateMatrix();
+    trunkInst.setMatrixAt(idx, dummy.matrix);
+
+    dummy.position.set(u, 3.65 * scale, v);
+    dummy.scale.set(scale * 1.05, scale * 1.15, scale * 1.05);
+    dummy.updateMatrix();
+    crownInst.setMatrixAt(idx, dummy.matrix);
+  });
+  [trunkInst, crownInst].forEach((m) => {
+    m.matrixAutoUpdate = false;
+    m.updateMatrix();
+    siteGroup.add(m);
+  });
+
+  // Instanced Bogotá double-arm highway streetlamps (3 draw calls total!)
+  const hPoleInst = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.1, 0.14, 8.8, 7),
+    steelMat,
+    medianLampPts.length
+  );
+  const hArmInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(3.8, 0.12, 0.12),
+    steelMat,
+    medianLampPts.length
+  );
+  const hBulbInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.65, 0.14, 0.28),
+    highwayLampGlowMat,
+    medianLampPts.length * 2
+  );
+  hBulbInst.userData.isDynamic = true;
+
+  medianLampPts.forEach(([u, v, isEW], idx) => {
+    const armRot = isEW ? Math.PI / 2 : 0; // arms reach across perpendicular carriageway lanes
+    dummy.position.set(u, 4.5, v);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    hPoleInst.setMatrixAt(idx, dummy.matrix);
+
+    dummy.position.set(u, 8.85, v);
+    dummy.rotation.set(0, armRot, 0);
+    dummy.updateMatrix();
+    hArmInst.setMatrixAt(idx, dummy.matrix);
+
+    for (let k = 0; k < 2; k++) {
+      const off = k === 0 ? -1.75 : 1.75;
+      dummy.position.set(isEW ? u : u + off, 8.74, isEW ? v + off : v);
+      dummy.rotation.set(0, armRot, 0);
+      dummy.updateMatrix();
+      hBulbInst.setMatrixAt(idx * 2 + k, dummy.matrix);
+    }
+  });
+  [hPoleInst, hArmInst, hBulbInst].forEach((m) => {
+    m.matrixAutoUpdate = false;
+    m.updateMatrix();
+    siteGroup.add(m);
+  });
 
   // =========================================================================
   // NATURAL & URBAN BOUNDARIES ("LAS LIMITANTES" DE KENNEDY)
@@ -164,7 +331,7 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
   });
 
   // =========================================================================
-  // ICONIC KENNEDY LANDMARKS (Upgraded PBR Facades & Roofs)
+  // REUSABLE ARCHITECTURAL BUILDERS: TRANSMILENIO STATIONS & IDU BRIDGES
   // =========================================================================
   function addLandmarkSign(title, sub, u, v, y, bgColor, fgColor = '#ffffff') {
     const tex = createSignTexture(title, sub, {
@@ -184,25 +351,180 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
     siteGroup.add(sign);
   }
 
-  // 1. Estación Banderas TransMilenio (Av. Américas north of Techo)
-  const banderas = new THREE.Group();
-  banderas.position.set(-140, 0, -185);
-  const bBase = new THREE.Mesh(new THREE.BoxGeometry(76, 1.0, 18), concreteMat);
-  bBase.position.y = 0.5;
-  banderas.add(bBase);
-  const bHull = new THREE.Mesh(new THREE.BoxGeometry(74, 5.6, 15.5), facadeMatsByFamily.arena);
-  bHull.position.y = 3.8;
-  banderas.add(bHull);
-  const bBand = new THREE.Mesh(new THREE.BoxGeometry(75.5, 1.1, 16.5), redTmMat);
-  bBand.position.y = 6.2;
-  banderas.add(bBand);
-  const bRoof = new THREE.Mesh(new THREE.BoxGeometry(78, 0.7, 19), darkRoofMat);
-  bRoof.position.y = 7.0;
-  banderas.add(bRoof);
-  siteGroup.add(banderas);
-  addLandmarkSign('ESTACIÓN BANDERAS', 'TRANSMILENIO · AV. AMÉRICAS', -140, -185, 16, '#b81d18');
+  function buildTransMilenioStation({ name, sub, u, v, length = 60, rotY = 0 }) {
+    const g = new THREE.Group();
+    g.position.set(u, 0, v);
+    g.rotation.y = rotY;
 
-  // 2. Estadio Metropolitano de Techo (NE)
+    // Elevated concrete boarding platform
+    const plat = new THREE.Mesh(new THREE.BoxGeometry(length, 1.05, 8.4), concreteMat);
+    plat.position.y = 0.525;
+    plat.receiveShadow = true;
+    g.add(plat);
+
+    // Translucent glass wagon enclosure + red TransMilenio sliding doors
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(length - 2.4, 3.4, 7.4), tmGlassMat);
+    glass.position.y = 2.75;
+    g.add(glass);
+
+    // Rhythmic steel truss portals (cerchas metálicas) + sliding red doors
+    const trussCount = Math.floor(length / 7.5);
+    const step = (length - 4) / Math.max(1, trussCount);
+    for (let i = 0; i <= trussCount; i++) {
+      const lx = -length / 2 + 2 + i * step;
+      for (const lz of [-3.95, 3.95]) {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.28, 4.9, 0.28), steelMat);
+        col.position.set(lx, 3.4, lz);
+        g.add(col);
+      }
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 8.6), steelMat);
+      beam.position.set(lx, 5.75, 0);
+      g.add(beam);
+
+      // Red TransMilenio boarding door header between bays
+      if (i < trussCount) {
+        for (const lz of [-3.78, 3.78]) {
+          const doorTrim = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.32, 0.16), redTmMat);
+          doorTrim.position.set(lx + step / 2, 3.65, lz);
+          g.add(doorTrim);
+        }
+      }
+    }
+
+    // Iconic red TransMilenio roof fascia + overhanging metallic canopy
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(length + 1.4, 0.95, 9.2), redTmMat);
+    fascia.position.y = 5.65;
+    g.add(fascia);
+
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(length + 2.4, 0.42, 10.6), darkRoofMat);
+    canopy.position.y = 6.32;
+    g.add(canopy);
+
+    // Warm interior illuminated ceiling strip (lights up station at night!)
+    const lightStrip = new THREE.Mesh(new THREE.BoxGeometry(length - 4, 0.2, 1.4), tmLightStripMat);
+    lightStrip.position.y = 4.95;
+    lightStrip.userData.isDynamic = true;
+    g.add(lightStrip);
+
+    // Station nameplate fascia sign on both sides
+    const stTex = createSignTexture(name, sub, {
+      width: 440,
+      height: 82,
+      bgColor: '#b81d18',
+      fgColor: '#ffffff',
+      accentColor: '#f5c724',
+      subColor: '#ffe79e',
+      maxAnisotropy,
+    });
+    const stSignMat = new THREE.MeshStandardMaterial({
+      map: stTex,
+      emissiveMap: stTex,
+      emissive: new THREE.Color('#ffffff'),
+      emissiveIntensity: 0.25,
+      roughness: 0.35,
+    });
+    for (const side of [-1, 1]) {
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.2), stSignMat);
+      s.position.set(0, 5.68, side * 4.66);
+      if (side === -1) s.rotation.y = Math.PI;
+      s.userData.isDynamic = true;
+      g.add(s);
+    }
+
+    siteGroup.add(g);
+    addLandmarkSign(name, sub, u, v, 14.5, '#b81d18');
+  }
+
+  function buildIdUPedestrianBridge({ u, v, span = 28, rotY = 0 }) {
+    const g = new THREE.Group();
+    g.position.set(u, 0, v);
+    g.rotation.y = rotY;
+
+    const deckY = 5.9;
+    // Deck slab spanning the avenue along local Z
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.45, span), concreteMat);
+    deck.position.y = deckY;
+    deck.castShadow = true;
+    g.add(deck);
+
+    // Iconic Bogotá blue/steel side trusses & guardrails
+    for (const sx of [-1.62, 1.62]) {
+      const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, span), bridgeBlueMat);
+      topRail.position.set(sx, deckY + 1.85, 0);
+      g.add(topRail);
+
+      const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, span), bridgeBlueMat);
+      midRail.position.set(sx, deckY + 0.95, 0);
+      g.add(midRail);
+
+      for (let z = -span / 2; z <= span / 2; z += 3.5) {
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.9, 0.16), steelMat);
+        strut.position.set(sx, deckY + 0.95, z);
+        g.add(strut);
+      }
+    }
+
+    // Support piers & sloping access ramps at both ends
+    for (const endSign of [-1, 1]) {
+      const ez = endSign * (span / 2 - 0.8);
+      for (const sx of [-1.3, 1.3]) {
+        const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, deckY, 8), concreteMat);
+        pier.position.set(sx, deckY / 2, ez);
+        g.add(pier);
+      }
+      // Access ramp running parallel along sidewalk
+      const ramp = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.35, 16.5), concreteMat);
+      ramp.position.set(endSign * 3.8, deckY / 2, endSign * (span / 2 + 2.2));
+      ramp.rotation.z = endSign * -0.35;
+      g.add(ramp);
+
+      const landing = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.4, 3.4), concreteMat);
+      landing.position.set(endSign * 1.4, deckY, endSign * (span / 2 + 1.2));
+      g.add(landing);
+    }
+
+    siteGroup.add(g);
+  }
+
+  // =========================================================================
+  // 3 DETAILED TRANSMILENIO STATIONS + 3 IDU PEDESTRIAN BRIDGES
+  // =========================================================================
+  buildTransMilenioStation({
+    name: 'ESTACIÓN BANDERAS',
+    sub: 'TRANSMILENIO · TRONCAL F AMÉRICAS',
+    u: -140,
+    v: -185,
+    length: 68,
+    rotY: 0,
+  });
+
+  buildTransMilenioStation({
+    name: 'ESTACIÓN MANDALAY',
+    sub: 'TRANSMILENIO · AV. DE LAS AMÉRICAS',
+    u: 120,
+    v: -185,
+    length: 54,
+    rotY: 0,
+  });
+
+  buildTransMilenioStation({
+    name: 'ESTACIÓN BIBLIOTECA TINTAL',
+    sub: 'TRANSMILENIO · AV. CIUDAD DE CALI',
+    u: -335,
+    v: -40,
+    length: 54,
+    rotY: Math.PI / 2,
+  });
+
+  // 3 iconic Bogotá steel pedestrian bridges (IDU)
+  buildIdUPedestrianBridge({ u: -94, v: -185, span: 28, rotY: 0 });           // Av. Américas / Banderas
+  buildIdUPedestrianBridge({ u: -15, v: 205, span: 26, rotY: 0 });            // Av. 1.º de Mayo / Hospital
+  buildIdUPedestrianBridge({ u: -335, v: 4, span: 28, rotY: Math.PI / 2 });   // Av. Ciudad de Cali / Tintal
+
+  // =========================================================================
+  // ICONIC KENNEDY LANDMARKS (Upgraded PBR Facades & Roofs)
+  // =========================================================================
+  // Estadio Metropolitano de Techo (NE)
   const estadio = new THREE.Group();
   estadio.position.set(140, 0, -245);
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(42, 46, 14, 24, 1, true), concreteMat);
@@ -219,7 +541,7 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
   siteGroup.add(estadio);
   addLandmarkSign('ESTADIO DE TECHO', 'METROPOLITANO · KENNEDY', 140, -245, 24, '#1b4770');
 
-  // 3. Mundo Aventura / Plaza de las Américas (SE)
+  // Mundo Aventura / Plaza de las Américas (SE)
   const mundo = new THREE.Group();
   mundo.position.set(220, 0, -90);
   const mBase = new THREE.Mesh(new THREE.BoxGeometry(58, 10, 48), facadeMatsByFamily.comercio);
@@ -234,7 +556,7 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
   siteGroup.add(mundo);
   addLandmarkSign('MUNDO AVENTURA', 'PLAZA DE LAS AMÉRICAS', 220, -90, 32, '#1f4e8c');
 
-  // 4. Corabastos (SW wholesale market — corrugated Eternit industrial warehouses)
+  // Corabastos (SW wholesale market — corrugated Eternit industrial warehouses)
   const cora = new THREE.Group();
   cora.position.set(-220, 0, 285);
   for (let i = 0; i < 3; i++) {
@@ -248,7 +570,7 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
   siteGroup.add(cora);
   addLandmarkSign('CORABASTOS', 'CENTRAL DE ABASTOS · KENNEDY', -220, 285, 22, '#2d6a3e');
 
-  // 5. Hospital de Kennedy (South — modern concrete & glass tower)
+  // Hospital de Kennedy (South — modern concrete & glass tower)
   const hosp = new THREE.Group();
   hosp.position.set(-15, 0, 275);
   const hTower = new THREE.Mesh(new THREE.BoxGeometry(46, 22, 26), facadeMatsByFamily.arena);
@@ -266,7 +588,7 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
   siteGroup.add(hosp);
   addLandmarkSign('HOSPITAL DE KENNEDY', 'OCCIDENTE · AV. 1.º DE MAYO', -15, 275, 32, '#205b8a');
 
-  // 6. Biblioteca El Tintal (West across Av. Ciudad de Cali)
+  // Biblioteca El Tintal (West across Av. Ciudad de Cali)
   const tintal = new THREE.Group();
   tintal.position.set(-395, 0, -40);
   const tHall = new THREE.Mesh(new THREE.BoxGeometry(38, 12, 54), facadeMatsByFamily.arena);
@@ -286,21 +608,21 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
     { name: 'Banderas', upz: 'Américas', u: -80, v: -235, fam: 'comercio' },
     { name: 'Villa Alsacia', upz: 'Américas', u: 45, v: -295, fam: 'arena' },
     { name: 'Marsella', upz: 'Américas', u: 210, v: -255, fam: 'ladrillo' },
-    { name: 'Lusitania', upz: 'Américas', u: 255, v: -200, fam: 'crema' },
+    { name: 'Lusitania', upz: 'Américas', u: 255, v: -218, fam: 'crema' },
     // UPZ 45 Carvajal
     { name: 'Carvajal', upz: 'Carvajal', u: 235, v: 40, fam: 'terracota' },
     { name: 'Alquería', upz: 'Carvajal', u: 250, v: 135, fam: 'comercio' },
-    { name: 'Tejar', upz: 'Carvajal', u: 215, v: 185, fam: 'ladrillo' },
+    { name: 'Tejar', upz: 'Carvajal', u: 215, v: 175, fam: 'ladrillo' },
     { name: 'Provivienda Oriental', upz: 'Carvajal', u: 195, v: 105, fam: 'crema' },
     // UPZ 46 Castilla
     { name: 'Castilla', upz: 'Castilla', u: -210, v: -275, fam: 'ladrillo' },
     { name: 'Bavaria', upz: 'Castilla', u: -95, v: -310, fam: 'arena' },
     { name: 'San José Occidental', upz: 'Castilla', u: -285, v: -245, fam: 'terracota' },
-    { name: 'Vergel', upz: 'Castilla', u: -245, v: -195, fam: 'crema' },
+    { name: 'Vergel', upz: 'Castilla', u: -245, v: -218, fam: 'crema' },
     // UPZ 47 Kennedy Central
-    { name: 'Kennedy Central', upz: 'Kennedy Central', u: -15, v: 185, fam: 'comercio' },
+    { name: 'Kennedy Central', upz: 'Kennedy Central', u: -15, v: 172, fam: 'comercio' },
     { name: 'Ciudad Kennedy Norte', upz: 'Kennedy Central', u: -195, v: -115, fam: 'crema' },
-    { name: 'Ciudad Kennedy Sur', upz: 'Kennedy Central', u: -125, v: 185, fam: 'ladrillo' },
+    { name: 'Ciudad Kennedy Sur', upz: 'Kennedy Central', u: -125, v: 172, fam: 'ladrillo' },
     { name: 'Supermercado Kennedy', upz: 'Kennedy Central', u: 45, v: 155, fam: 'comercio' },
     // UPZ 48 Timiza
     { name: 'Timiza', upz: 'Timiza', u: 120, v: 265, fam: 'ladrillo' },
@@ -308,7 +630,7 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
     { name: 'Catalina', upz: 'Timiza', u: 75, v: 315, fam: 'terracota' },
     { name: 'Palenque', upz: 'Timiza', u: 145, v: 330, fam: 'ladrillo' },
     // UPZ 78 Tintal Norte
-    { name: 'Tintal Norte', upz: 'Tintal Norte', u: -395, v: -215, fam: 'arena' },
+    { name: 'Tintal Norte', upz: 'Tintal Norte', u: -395, v: -225, fam: 'arena' },
     { name: 'El Tintal', upz: 'Tintal Norte', u: -395, v: -120, fam: 'arena' },
     { name: 'San Cayetano', upz: 'Tintal Norte', u: -400, v: -290, fam: 'ladrillo' },
     // UPZ 79 Calandaima
@@ -326,11 +648,11 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
     { name: 'Patio Bonito II', upz: 'Patio Bonito', u: -355, v: 300, fam: 'terracota' },
     { name: 'Las Acacias', upz: 'Patio Bonito', u: -410, v: 325, fam: 'crema' },
     // UPZ 83 Las Margaritas
-    { name: 'Las Margaritas', upz: 'Las Margaritas', u: -365, v: 205, fam: 'terracota' },
+    { name: 'Las Margaritas', upz: 'Las Margaritas', u: -365, v: 234, fam: 'terracota' },
     // UPZ 113 Bavaria
-    { name: 'Hipotecho', upz: 'Bavaria', u: 45, v: -185, fam: 'comercio' },
-    { name: 'Mandalay Occidental', upz: 'Bavaria', u: 165, v: -155, fam: 'ladrillo' },
-    { name: 'Villa Adriana', upz: 'Bavaria', u: 120, v: -215, fam: 'arena' },
+    { name: 'Hipotecho', upz: 'Bavaria', u: 45, v: -220, fam: 'comercio' },
+    { name: 'Mandalay Occidental', upz: 'Bavaria', u: 165, v: -150, fam: 'ladrillo' },
+    { name: 'Villa Adriana', upz: 'Bavaria', u: 120, v: -222, fam: 'arena' },
   ];
 
   const macroBuckets = { ladrillo: [], crema: [], arena: [], terracota: [], comercio: [] };
@@ -366,7 +688,6 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
   });
 
   const bBoxGeo = new THREE.BoxGeometry(1, 1, 1);
-  const dummy = new THREE.Object3D();
 
   for (const fam of facadeFamilies) {
     const list = macroBuckets[fam];
@@ -404,6 +725,8 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
     for (const fam of facadeFamilies) {
       facadeMatsByFamily[fam].emissiveIntensity = glow;
     }
+    tmLightStripMat.emissiveIntensity = 0.18 + nightFactor * 1.45;
+    highwayLampGlowMat.emissiveIntensity = 0.12 + nightFactor * 1.65;
   }
 
   return { bounds: KENNEDY_BOUNDS, barrios: KENNEDY_BARRIOS, updateNight };
