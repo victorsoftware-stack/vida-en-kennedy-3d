@@ -8,3 +8,23 @@ coverage/
 *.map
 *.d.ts
 *.tsbuildinfo
+
+# Exclude VM home directory & dev-only files from Cloud Run source upload
+.android/
+.bash_logout
+.bashrc
+.config/
+.gemini/
+.gitconfig
+.gradle/
+.local/
+.npm/
+.profile
+bun.lock
+victorsoftware-stack/
+src/
+public/
+vite.config.js
+README.md
+.gitignore
+.firebaserc

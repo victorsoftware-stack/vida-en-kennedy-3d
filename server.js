@@ -66,12 +66,27 @@ const server = http.createServer((req, res) => {
     }
 
     const ext = path.extname(filePath).toLowerCase();
-    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    const isManifest = pathname === '/manifest.json';
+    const isSw = pathname === '/sw.js';
     const isAsset = pathname.startsWith('/assets/');
-    res.writeHead(200, {
+    const isIcon = pathname.startsWith('/icons/');
+    const contentType = isManifest
+      ? 'application/manifest+json; charset=utf-8'
+      : MIME_TYPES[ext] || 'application/octet-stream';
+    const headers = {
       'Content-Type': contentType,
-      'Cache-Control': isAsset ? 'public, max-age=31536000, immutable' : 'no-cache',
-    });
+      'Cache-Control': isAsset
+        ? 'public, max-age=31536000, immutable'
+        : isIcon
+          ? 'public, max-age=86400'
+          : isSw
+            ? 'no-cache, no-store, must-revalidate'
+            : 'no-cache',
+    };
+    if (isSw) {
+      headers['Service-Worker-Allowed'] = '/';
+    }
+    res.writeHead(200, headers);
     fs.createReadStream(filePath).pipe(res);
   });
 });

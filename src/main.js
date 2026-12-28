@@ -37,6 +37,7 @@ import { createApartmentHome } from './world/apartmentHome.js';
 import { createPlayableJobs } from './world/playableJobs.js';
 import { createFuelStationAndChat } from './world/fuelAndChat.js';
 import { createOnboardingAndAchievements } from './world/onboardingAndAchievements.js';
+import { createPwaInstaller } from './world/pwaInstall.js';
 
 function init() {
   const canvas = document.getElementById('world-canvas');
@@ -725,6 +726,18 @@ function init() {
     bogotaLife.triggerRandomEvent();
   });
 
+  const btnPwaInstall = document.getElementById('btn-pwa-install');
+  const pwa = createPwaInstaller({
+    onToast: showToast,
+    onSound: (f) => sound.playClick(f),
+    onStatusChange: ({ installed }) => {
+      if (btnPwaInstall) {
+        btnPwaInstall.textContent = installed ? '✅ App Instalada' : '📲 Instalar App';
+        btnPwaInstall.classList.toggle('active', Boolean(installed));
+      }
+    },
+  });
+
   function closeAllModals() {
     phoneModal?.classList.add('hidden');
     missionsModal?.classList.add('hidden');
@@ -740,6 +753,7 @@ function init() {
     onbAch?.closeAchievements();
     onbAch?.closeOnboarding();
     playableJobs?.stopMiniGame();
+    pwa.close();
   }
 
   function openCommunityModal() {
@@ -800,6 +814,14 @@ function init() {
     fuelChat?.goToGasStation();
     sound.playClick(640);
     showToast('Estación de Gasolina · Av. Calle 3 / Cra. 78');
+  });
+  btnPwaInstall?.addEventListener('click', () => {
+    closeAllModals();
+    pwa.open();
+  });
+  document.getElementById('btn-fullscreen-toggle')?.addEventListener('click', () => {
+    closeAllModals();
+    pwa.toggleFullscreen();
   });
 
   document.getElementById('btn-mobile-map')?.addEventListener('click', () => {
@@ -1355,12 +1377,38 @@ function init() {
       renderTriangles: renderer.info.render.triangles,
       fps: currentFps,
     }),
+    openPwaInstall: (tab) => {
+      closeAllModals();
+      pwa.open(tab);
+    },
   };
 
   if (loadingBar) loadingBar.style.width = '100%';
   setTimeout(() => {
     loadingScreen?.classList.add('is-done');
     setTimeout(() => onbAch?.openOnboarding(false), 650);
+    if (!pwa.isStandalone()) {
+      try {
+        if (localStorage.getItem('techo_pwa_tip_v1') !== '1') {
+          const delay = localStorage.getItem('techo_onboarding_seen_v1') === '1' ? 1800 : 14000;
+          setTimeout(() => {
+            localStorage.setItem('techo_pwa_tip_v1', '1');
+            fuelChat?.showChatNotification({
+              sender: '📲 Instalar en Celular / iPad',
+              icon: '🏠',
+              text: 'Deja Vida en Kennedy en tu pantalla de inicio (sin internet). Toca aquí.',
+              onClick: () => {
+                closeAllModals();
+                pwa.open();
+              },
+              duration: 7500,
+            });
+          }, delay);
+        }
+      } catch {
+        // ignore storage restrictions
+      }
+    }
   }, 260);
 
   const settingsPerfSub = document.getElementById('settings-perf-sub');
