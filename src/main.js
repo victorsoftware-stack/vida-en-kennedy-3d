@@ -34,6 +34,7 @@ import { createBogotaEventsAndNeighbors } from './world/bogotaEventsAndNeighbors
 import { optimizeStaticWorld, batchWindowMeshes } from './world/sceneOptimizer.js';
 import { buildBogotaStreetDetails } from './world/streetDetails.js';
 import { buildBogotaUrbanFurniture } from './world/bogotaUrbanFurniture.js';
+import { buildBogotaTreesAndParks } from './world/bogotaTreesAndParks.js';
 import { createApartmentHome } from './world/apartmentHome.js';
 import { createPlayableJobs } from './world/playableJobs.js';
 import { createFuelStationAndChat } from './world/fuelAndChat.js';
@@ -68,7 +69,7 @@ function init() {
   const maxAnisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy?.() || 4);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.25, 920);
+  const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.25, 1350);
 
   // Real-world ~38° orientation container for Localidad de Kennedy & Barrio Techo
   const siteGroup = new THREE.Group();
@@ -157,6 +158,7 @@ function init() {
 
   const streetDetails = buildBogotaStreetDetails(siteGroup, maxAnisotropy);
   const urbanFurniture = buildBogotaUrbanFurniture(siteGroup, maxAnisotropy);
+  buildBogotaTreesAndParks(siteGroup, maxAnisotropy);
   const optStats = optimizeStaticWorld(siteGroup, clickableMeshes);
   optStats.batchedWindows = batchedWindows.removedCount;
 

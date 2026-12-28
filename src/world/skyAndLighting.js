@@ -62,7 +62,7 @@ export function createSkyAndLighting(scene, renderer = null) {
   }
 
   // Custom GLSL sky dome with authentic Bogotá savanna cumulus clouds & night starfield
-  const skyGeo = new THREE.SphereGeometry(480, 48, 32);
+  const skyGeo = new THREE.SphereGeometry(960, 48, 32);
   const skyUniforms = {
     uZenithColor: { value: new THREE.Color('#3b73a8') },
     uHorizonColor: { value: new THREE.Color('#d9dfe5') },
@@ -229,14 +229,14 @@ export function createSkyAndLighting(scene, renderer = null) {
     return { mesh, mat };
   };
 
-  const frontRidge = buildMountainLayer({ distX: 245, spanZ: 740, baseHeight: 42, color: '#335340', seed: 0.8, depth: 20 });
-  const backRidge = buildMountainLayer({ distX: 305, spanZ: 820, baseHeight: 60, color: '#405b54', seed: 2.3, depth: 24 });
+  const frontRidge = buildMountainLayer({ distX: 590, spanZ: 1480, baseHeight: 82, color: '#335340', seed: 0.8, depth: 32 });
+  const backRidge = buildMountainLayer({ distX: 685, spanZ: 1650, baseHeight: 118, color: '#405b54', seed: 2.3, depth: 40 });
   cerrosGroup.add(frontRidge.mesh, backRidge.mesh);
   cerrosGroup.matrixAutoUpdate = false;
   cerrosGroup.updateMatrix();
   scene.add(cerrosGroup);
 
-  // Subtle distant Bogotá city silhouettes rendered with InstancedMesh (2 draw calls instead of 96!)
+  // Subtle distant Bogotá city silhouettes beyond Kennedy boundaries (Fontibón, Bosa, Puente Aranda horizon)
   const cityMat = new THREE.MeshStandardMaterial({ color: '#9c9288', roughness: 0.92 });
   const cityBrickMat = new THREE.MeshStandardMaterial({ color: '#a06853', roughness: 0.92 });
   const dummy = new THREE.Object3D();
@@ -249,11 +249,12 @@ export function createSkyAndLighting(scene, renderer = null) {
   };
   for (let i = 0; i < 42; i++) {
     const angle = (i / 42) * Math.PI * 2;
-    const radius = 290 + rnd() * 75;
-    const x = -115 + Math.cos(angle) * radius;
-    const z = 36 + Math.sin(angle) * radius;
-    if (x > 130 && Math.abs(z) < 90) continue;
-    const entry = { x, z, w: 14 + rnd() * 16, d: 12 + rnd() * 14, h: 8 + rnd() * 18 };
+    const radius = 620 + rnd() * 90;
+    const x = -45 + Math.cos(angle) * radius;
+    const z = 5 + Math.sin(angle) * radius;
+    // Leave eastern mountain view corridor open toward Cerros Orientales
+    if (x > 520 && Math.abs(z) < 420) continue;
+    const entry = { x, z, w: 18 + rnd() * 18, d: 16 + rnd() * 16, h: 12 + rnd() * 22 };
     if (rnd() > 0.42) bgBrick.push(entry);
     else bgStd.push(entry);
   }
@@ -387,7 +388,7 @@ export function createSkyAndLighting(scene, renderer = null) {
     skyUniforms.uNightFactor.value = nightFactor;
 
     fog.color.copy(cFog);
-    fog.density = 0.0021 + goldenT * 0.0007 + nightFactor * 0.0012;
+    fog.density = 0.0014 + goldenT * 0.0005 + nightFactor * 0.0009;
 
     sunLight.color.copy(cSun);
     sunLight.intensity = THREE.MathUtils.lerp(2.55, 0.55, nightFactor) * (1 - goldenT * 0.08);

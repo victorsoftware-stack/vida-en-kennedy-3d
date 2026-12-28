@@ -1488,15 +1488,16 @@ export function createSignTexture(
   ctx.textBaseline = 'middle';
   ctx.fillStyle = fgColor;
 
+  const maxTextW = Math.max(40, width - 28);
   if (subtitle) {
     ctx.font = `800 ${Math.round(height * 0.31)}px "Inter", "Segoe UI", sans-serif`;
-    ctx.fillText(title, width / 2, height * 0.43);
+    ctx.fillText(title, width / 2, height * 0.43, maxTextW);
     ctx.font = `700 ${Math.round(height * 0.165)}px "Inter", "Segoe UI", sans-serif`;
     ctx.fillStyle = subColor;
-    ctx.fillText(subtitle, width / 2, height * 0.74);
+    ctx.fillText(subtitle, width / 2, height * 0.74, maxTextW);
   } else {
     ctx.font = `800 ${Math.round(height * 0.38)}px "Inter", "Segoe UI", sans-serif`;
-    ctx.fillText(title, width / 2, height * 0.52);
+    ctx.fillText(title, width / 2, height * 0.52, maxTextW);
   }
 
   const tex = new THREE.CanvasTexture(canvas);

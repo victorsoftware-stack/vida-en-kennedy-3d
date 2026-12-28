@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import kennedyBarriosData from '../data/kennedyBarrios.json';
 import {
   createAvenueRoadPBR,
   createBogotaRoofPBR,
@@ -197,10 +198,9 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
     }
   };
 
-  // Av. de las Américas medians (clear of Ciudad de Cali, Banderas, Cra. 78B, Mandalay, Boyacá)
+  // Av. de las Américas medians (clear of Ciudad de Cali, Banderas, Monumento, Cra. 78B, Mandalay, Boyacá)
   addMedianSegmentEW(-445, -355, -185);
   addMedianSegmentEW(-315, -186, -185);
-  addMedianSegmentEW(-76, -58, -185);
   addMedianSegmentEW(-26, 82, -185);
   addMedianSegmentEW(160, 290, -185);
 
@@ -333,6 +333,20 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
   // =========================================================================
   // REUSABLE ARCHITECTURAL BUILDERS: TRANSMILENIO STATIONS & IDU BRIDGES
   // =========================================================================
+  function createTwoSidedSign(tex, width, height) {
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide });
+    const geo = new THREE.PlaneGeometry(width, height);
+    const front = new THREE.Mesh(geo, mat);
+    front.position.z = 0.08;
+    grp.add(front);
+    const back = new THREE.Mesh(geo, mat);
+    back.position.z = -0.08;
+    back.rotation.y = Math.PI;
+    grp.add(back);
+    return grp;
+  }
+
   function addLandmarkSign(title, sub, u, v, y, bgColor, fgColor = '#ffffff') {
     const tex = createSignTexture(title, sub, {
       width: 480,
@@ -343,10 +357,7 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
       subColor: '#e6e6e6',
       maxAnisotropy,
     });
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(34, 7.6),
-      new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
-    );
+    const sign = createTwoSidedSign(tex, 34, 7.6);
     sign.position.set(u, y, v);
     siteGroup.add(sign);
   }
@@ -464,7 +475,9 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
       }
     }
 
-    // Support piers & sloping access ramps at both ends
+    // Support piers & properly pitched parallel pedestrian access ramps along sidewalk (local X)
+    const rampLen = 15.0;
+    const rampSlope = Math.atan2(deckY, 13.8);
     for (const endSign of [-1, 1]) {
       const ez = endSign * (span / 2 - 0.8);
       for (const sx of [-1.3, 1.3]) {
@@ -472,22 +485,93 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
         pier.position.set(sx, deckY / 2, ez);
         g.add(pier);
       }
-      // Access ramp running parallel along sidewalk
-      const ramp = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.35, 16.5), concreteMat);
-      ramp.position.set(endSign * 3.8, deckY / 2, endSign * (span / 2 + 2.2));
-      ramp.rotation.z = endSign * -0.35;
+      const landing = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.42, 3.2), concreteMat);
+      landing.position.set(0, deckY, endSign * (span / 2 + 1.1));
+      g.add(landing);
+
+      // Sloping concrete ramp pitching smoothly down from landing to sidewalk ground
+      const rampX = endSign * 8.6;
+      const rampZ = endSign * (span / 2 + 1.2);
+      const ramp = new THREE.Mesh(new THREE.BoxGeometry(rampLen, 0.36, 2.4), concreteMat);
+      ramp.position.set(rampX, deckY / 2, rampZ);
+      ramp.rotation.z = -endSign * rampSlope;
       g.add(ramp);
 
-      const landing = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.4, 3.4), concreteMat);
-      landing.position.set(endSign * 1.4, deckY, endSign * (span / 2 + 1.2));
-      g.add(landing);
+      // Blue steel handrail along outer side of ramp
+      for (const rz of [-1.12, 1.12]) {
+        const rRail = new THREE.Mesh(new THREE.BoxGeometry(rampLen, 0.14, 0.12), bridgeBlueMat);
+        rRail.position.set(rampX, deckY / 2 + 1.05, rampZ + rz);
+        rRail.rotation.z = -endSign * rampSlope;
+        g.add(rRail);
+      }
+
+      // Mid support column beneath ramp
+      const midPier = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, deckY / 2, 8), concreteMat);
+      midPier.position.set(rampX, deckY / 4, rampZ);
+      g.add(midPier);
     }
 
     siteGroup.add(g);
   }
 
+  // Iconic Monumento a las Banderas (Alonso Neira Martínez, 1948 — Av. de las Américas roundabout)
+  function buildMonumentoBanderas(u, v) {
+    const g = new THREE.Group();
+    g.position.set(u, 0, v);
+
+    const plazaBase = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 12.2, 0.55, 24), concreteMat);
+    plazaBase.position.y = 0.275;
+    plazaBase.receiveShadow = true;
+    g.add(plazaBase);
+
+    const innerStep = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.8, 0.45, 24), whiteMat);
+    innerStep.position.y = 0.72;
+    g.add(innerStep);
+
+    // Central limestone obelisk pedestal
+    const centerPillar = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.45, 9.5, 8), whiteMat);
+    centerPillar.position.y = 5.5;
+    g.add(centerPillar);
+
+    // 10 commemorative stone columns + flagpoles + colorful Pan-American/Colombian flags
+    const flagColors = ['#f5c724', '#1d56a8', '#c8241d', '#2c8a4b', '#f5c724'];
+    const colCount = 10;
+    for (let i = 0; i < colCount; i++) {
+      const a = (i / colCount) * Math.PI * 2;
+      const r = 6.0;
+      const cx = Math.cos(a) * r;
+      const cz = Math.sin(a) * r;
+
+      const stoneCol = new THREE.Mesh(new THREE.BoxGeometry(0.75, 5.2, 0.75), whiteMat);
+      stoneCol.position.set(cx, 3.3, cz);
+      g.add(stoneCol);
+
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 5.0, 6), steelMat);
+      mast.position.set(cx, 8.2, cz);
+      g.add(mast);
+
+      const flag = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 0.85, 0.06),
+        new THREE.MeshStandardMaterial({ color: flagColors[i % flagColors.length], roughness: 0.65 })
+      );
+      flag.position.set(cx + Math.cos(a) * 0.72, 10.1, cz + Math.sin(a) * 0.72);
+      flag.rotation.y = -a;
+      g.add(flag);
+    }
+
+    // Subtle illuminated ring accent on monument pedestal at night
+    const ringGlow = new THREE.Mesh(new THREE.TorusGeometry(7.3, 0.14, 6, 28), tmLightStripMat);
+    ringGlow.rotation.x = Math.PI / 2;
+    ringGlow.position.y = 0.96;
+    ringGlow.userData.isDynamic = true;
+    g.add(ringGlow);
+
+    siteGroup.add(g);
+    addLandmarkSign('MONUMENTO A LAS BANDERAS', 'GLORIETA AV. DE LAS AMÉRICAS', u, v, 15.8, '#1e3a5f');
+  }
+
   // =========================================================================
-  // 3 DETAILED TRANSMILENIO STATIONS + 3 IDU PEDESTRIAN BRIDGES
+  // 3 DETAILED TRANSMILENIO STATIONS + 3 IDU PEDESTRIAN BRIDGES + BANDERAS MONUMENT
   // =========================================================================
   buildTransMilenioStation({
     name: 'ESTACIÓN BANDERAS',
@@ -497,6 +581,8 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
     length: 68,
     rotY: 0,
   });
+
+  buildMonumentoBanderas(-66, -185);
 
   buildTransMilenioStation({
     name: 'ESTACIÓN MANDALAY',
@@ -658,6 +744,28 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
   const macroBuckets = { ladrillo: [], crema: [], arena: [], terracota: [], comercio: [] };
   const macroRoofs = [];
 
+  const overlapsUrbanizacionOrAvenue = (px, pz, sx, sz) => {
+    // Keep clear of the 4 arterial avenues (Av. Américas v=-185, 1.º de Mayo v=205, Ciudad de Cali u=-335, Boyacá u=310)
+    if (
+      Math.abs(pz + 185) < 16 + sz / 2 ||
+      Math.abs(pz - 205) < 15 + sz / 2 ||
+      Math.abs(px + 335) < 15 + sx / 2 ||
+      Math.abs(px - 310) < 16 + sx / 2
+    ) {
+      return true;
+    }
+    // Keep clear of all 94 detailed urbanizaciones
+    for (const urb of kennedyBarriosData) {
+      if (
+        Math.abs(px - urb.u) < urb.w * 0.54 + sx * 0.52 &&
+        Math.abs(pz - urb.v) < urb.d * 0.54 + sz * 0.52
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   KENNEDY_BARRIOS.forEach((b, idx) => {
     for (let k = 0; k < 3; k++) {
       const h = 7.5 + ((idx * 3 + k * 5) % 9);
@@ -665,6 +773,7 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
       const sz = 10 + ((k + 1) % 2) * 3.5;
       const px = b.u + (k - 1) * 14;
       const pz = b.v + (k % 2) * 10;
+      if (overlapsUrbanizacionOrAvenue(px, pz, sx, sz)) continue;
       const fam = k === 0 ? b.fam : facadeFamilies[(idx + k) % facadeFamilies.length];
       macroBuckets[fam].push({ x: px, y: h / 2, z: pz, sx, sy: h, sz });
       macroRoofs.push({ x: px, y: h + 0.25, z: pz, sx: sx + 0.45, sy: 0.5, sz: sz + 0.45 });
@@ -679,10 +788,7 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
       subColor: '#c8d0d8',
       maxAnisotropy,
     });
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(24, 5.4),
-      new THREE.MeshBasicMaterial({ map: sTex, side: THREE.DoubleSide })
-    );
+    const sign = createTwoSidedSign(sTex, 24, 5.4);
     sign.position.set(b.u, 19.2, b.v);
     siteGroup.add(sign);
   });
@@ -707,18 +813,20 @@ export function buildKennedyMacroWorld(siteGroup, maxAnisotropy = 8) {
     siteGroup.add(inst);
   }
 
-  const macroRoofInst = new THREE.InstancedMesh(bBoxGeo, darkRoofMat, macroRoofs.length);
-  macroRoofs.forEach((p, i) => {
-    dummy.position.set(p.x, p.y, p.z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(p.sx, p.sy, p.sz);
-    dummy.updateMatrix();
-    macroRoofInst.setMatrixAt(i, dummy.matrix);
-  });
-  macroRoofInst.instanceMatrix.needsUpdate = true;
-  macroRoofInst.matrixAutoUpdate = false;
-  macroRoofInst.updateMatrix();
-  siteGroup.add(macroRoofInst);
+  if (macroRoofs.length) {
+    const macroRoofInst = new THREE.InstancedMesh(bBoxGeo, darkRoofMat, macroRoofs.length);
+    macroRoofs.forEach((p, i) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(p.sx, p.sy, p.sz);
+      dummy.updateMatrix();
+      macroRoofInst.setMatrixAt(i, dummy.matrix);
+    });
+    macroRoofInst.instanceMatrix.needsUpdate = true;
+    macroRoofInst.matrixAutoUpdate = false;
+    macroRoofInst.updateMatrix();
+    siteGroup.add(macroRoofInst);
+  }
 
   function updateNight(nightFactor) {
     const glow = 0.04 + nightFactor * 1.15;
