@@ -2178,3 +2178,34 @@ body.mobile-only-app button {
     top: calc(max(8px, env(safe-area-inset-top)) + var(--hud-h) + 6px);
   }
 }
+
+/* Phase F — Floating Cinematic Aerial Tour Pill */
+.m-tour-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 440px);
+  padding: 7px 10px 7px 14px;
+  border-radius: 999px;
+  background: rgba(16, 36, 28, 0.9);
+  border: 1px solid rgba(92, 224, 141, 0.55);
+  color: #f3f7f4;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(10px);
+}
+
+.m-tour-stop {
+  border: none;
+  border-radius: 999px;
+  padding: 5px 11px;
+  background: #e11d48;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+

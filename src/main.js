@@ -37,6 +37,7 @@ import { buildBogotaUrbanFurniture } from './world/bogotaUrbanFurniture.js';
 import { buildBogotaTreesAndParks } from './world/bogotaTreesAndParks.js';
 import { buildBogotaStorefrontsAndMetro } from './world/bogotaStorefrontsAndMetro.js';
 import { buildBogotaTrafficSystem } from './world/bogotaTrafficSystem.js';
+import { buildBogotaAdvancedWorld } from './world/bogotaAdvancedWorld.js';
 import { createApartmentHome } from './world/apartmentHome.js';
 import { createPlayableJobs } from './world/playableJobs.js';
 import { createFuelStationAndChat } from './world/fuelAndChat.js';
@@ -163,12 +164,62 @@ function init() {
   buildBogotaTreesAndParks(siteGroup, maxAnisotropy);
   const storefrontsMetro = buildBogotaStorefrontsAndMetro(siteGroup, maxAnisotropy);
   const bogotaTraffic = buildBogotaTrafficSystem(siteGroup);
+  const bogotaAdvanced = buildBogotaAdvancedWorld(siteGroup);
   const optStats = optimizeStaticWorld(siteGroup, clickableMeshes);
   optStats.batchedWindows = batchedWindows.removedCount;
 
   const sound = createSoundscape();
   const weatherLife = createWeatherAndLife(scene, siteGroup, maxAnisotropy);
   const community = createCommunityFeatures(siteGroup);
+
+  const tourBanner = document.getElementById('tour-banner');
+  const tourBannerText = document.getElementById('tour-banner-text');
+  const btnTourToggle = document.getElementById('btn-tour-toggle');
+  const btnRadioToggle = document.getElementById('btn-radio-toggle');
+
+  function stopAerialTour(silent = false) {
+    if (!bogotaAdvanced.isTourActive()) return;
+    bogotaAdvanced.setTourActive(false);
+    tourBanner?.classList.add('hidden');
+    btnTourToggle?.setAttribute('aria-pressed', 'false');
+    btnTourToggle?.classList.remove('active');
+    if (!silent) showToast('Tour aéreo finalizado');
+  }
+
+  btnTourToggle?.addEventListener('click', () => {
+    const next = !bogotaAdvanced.isTourActive();
+    bogotaAdvanced.setTourActive(next);
+    tourBanner?.classList.toggle('hidden', !next);
+    btnTourToggle.setAttribute('aria-pressed', String(next));
+    btnTourToggle.classList.toggle('active', next);
+    if (next) {
+      document.getElementById('settings-modal')?.classList.add('hidden');
+      document.getElementById('phone-modal')?.classList.add('hidden');
+      sound.playClick(780);
+      showToast('🚁 Tour Aéreo por Kennedy iniciado');
+    } else {
+      sound.playClick(460);
+      showToast('Tour aéreo finalizado');
+    }
+  });
+
+  document.getElementById('btn-tour-stop')?.addEventListener('click', () => {
+    sound.playClick(460);
+    stopAerialTour(false);
+  });
+
+  btnRadioToggle?.addEventListener('click', () => {
+    const on = sound.setRadioEnabled(!sound.isRadioEnabled());
+    btnRadioToggle.setAttribute('aria-pressed', String(on));
+    btnRadioToggle.classList.toggle('active', on);
+    const audioBtn = document.getElementById('btn-audio-toggle');
+    if (on && audioBtn) {
+      audioBtn.setAttribute('aria-pressed', 'true');
+      audioBtn.classList.add('active');
+    }
+    sound.playClick(on ? 760 : 440);
+    showToast(on ? '📻 Radio Kennedy activada (Lo-Fi Sabanero)' : 'Radio Kennedy pausada');
+  });
 
   document.getElementById('btn-evac-toggle')?.addEventListener('click', (e) => {
     const on = community.toggleEvacRoutes();
@@ -192,7 +243,7 @@ function init() {
     sound.setRain(next === 'rain');
     e.currentTarget.setAttribute('aria-pressed', String(next === 'rain'));
     if (phoneWeatherTag) phoneWeatherTag.textContent = next === 'rain' ? '🌧' : '☀️';
-    showToast(next === 'rain' ? 'Lluvia bogotana activada' : 'Clima despejado');
+    showToast(next === 'rain' ? 'Lluvia bogotana y charcos reflectivos activados' : 'Clima despejado');
   });
 
   let highQuality = true;
@@ -211,12 +262,31 @@ function init() {
 
   document.getElementById('btn-photo')?.addEventListener('click', () => {
     renderer.render(scene, camera);
+    const out = document.createElement('canvas');
+    out.width = canvas.width;
+    out.height = canvas.height;
+    const octx = out.getContext('2d');
+    octx.drawImage(canvas, 0, 0);
+    // Subtle Bogotano postcard corner stamp
+    const pad = Math.max(14, Math.round(out.width * 0.02));
+    const badgeH = Math.max(38, Math.round(out.height * 0.052));
+    const badgeW = Math.min(out.width - pad * 2, Math.max(260, Math.round(out.width * 0.44)));
+    octx.fillStyle = 'rgba(15, 23, 34, 0.78)';
+    octx.fillRect(pad, out.height - badgeH - pad, badgeW, badgeH);
+    octx.fillStyle = '#f5c518';
+    octx.fillRect(pad, out.height - badgeH - pad, 6, badgeH);
+    octx.fillStyle = '#f8fafc';
+    octx.font = `800 ${Math.max(13, Math.round(badgeH * 0.4))}px "Inter", sans-serif`;
+    octx.textBaseline = 'middle';
+    const clk = document.getElementById('hud-clock')?.textContent || '10:30';
+    octx.fillText(`VIDA EN KENNEDY · BOGOTÁ D.C. · ${clk}`, pad + 16, out.height - badgeH / 2 - pad, badgeW - 24);
+
     const link = document.createElement('a');
-    link.download = 'vida-en-kennedy-3d.png';
-    link.href = canvas.toDataURL('image/png');
+    link.download = 'postal-vida-en-kennedy-3d.png';
+    link.href = out.toDataURL('image/png');
     link.click();
     sound.playClick(820);
-    showToast('Postal PNG guardada');
+    showToast('📸 Postal de Kennedy guardada en PNG');
   });
 
   // Mobile HUD references
@@ -1446,10 +1516,17 @@ function init() {
       timeInfo = skyRig.updateTimeOfDay(currentHour, elapsed);
     }
 
-    controller.update(dt);
+    if (bogotaAdvanced.isTourActive()) {
+      const tourLabel = bogotaAdvanced.updateTourCamera(dt, camera);
+      if (tourBannerText && tourLabel) {
+        tourBannerText.textContent = `🚁 Tour Kennedy · ${tourLabel}`;
+      }
+    } else {
+      controller.update(dt);
+    }
     const pPos = controller.getPlayerPos();
     const pLoc = controller.getPlayerLocalPos();
-    skyRig.updateShadowAnchor(pPos);
+    skyRig.updateShadowAnchor(bogotaAdvanced.isTourActive() ? camera.position : pPos);
     env.update(dt, elapsed, timeInfo.nightFactor, pPos);
     unidad7.update(dt, elapsed, timeInfo.nightFactor, pPos);
     techoWest.update(dt, elapsed, timeInfo.nightFactor);
@@ -1459,17 +1536,18 @@ function init() {
     urbanFurniture.update(dt, elapsed, timeInfo.nightFactor);
     storefrontsMetro.update(dt, elapsed, timeInfo.nightFactor);
     bogotaTraffic.update(dt, elapsed, timeInfo.nightFactor);
+    bogotaAdvanced.update(dt, elapsed, timeInfo.nightFactor, weatherLife.getWeather() === 'rain');
     const gpsEnabled = !life.hasServiceCut('internet');
     miniGame.update(dt, elapsed, pLoc, gpsEnabled);
     weatherLife.update(dt, elapsed, camera.position);
     bogotaLife?.update(dt, elapsed, pLoc, controller.getMode());
     apartment?.update(elapsed, pLoc, controller.getMode());
     fuelChat?.update(dt, elapsed, pLoc, controller.getMode(), timeInfo.nightFactor);
-    kennedyBlockA.updateVisibility?.(dt, pLoc, controller.getMode());
+    kennedyBlockA.updateVisibility?.(dt, pLoc, bogotaAdvanced.isTourActive() ? 'drone' : controller.getMode());
     kennedyBlockA.updateNight?.(timeInfo.nightFactor);
     kennedyMacro.updateNight?.(timeInfo.nightFactor);
     community.updateNightLights(timeInfo.nightFactor);
-    sound.update(dt, timeInfo.nightFactor);
+    sound.update(dt, timeInfo.nightFactor, pLoc);
 
     if (controller.getMode() !== 'drone' && floorValue && floorIndicator) {
       const showFloor = pPos.y > 0.6;
