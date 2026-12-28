@@ -74,7 +74,7 @@ function init() {
   siteGroup.rotation.y = SITE_ROT_Y;
   scene.add(siteGroup);
 
-  buildKennedyMacroWorld(siteGroup, maxAnisotropy);
+  const kennedyMacro = buildKennedyMacroWorld(siteGroup, maxAnisotropy);
   const kennedyBlockA = buildKennedyBlockA(siteGroup, maxAnisotropy);
 
   if (loadingBar) loadingBar.style.width = '30%';
@@ -1455,6 +1455,8 @@ function init() {
     apartment?.update(elapsed, pLoc, controller.getMode());
     fuelChat?.update(dt, elapsed, pLoc, controller.getMode(), timeInfo.nightFactor);
     kennedyBlockA.updateVisibility?.(dt, pLoc, controller.getMode());
+    kennedyBlockA.updateNight?.(timeInfo.nightFactor);
+    kennedyMacro.updateNight?.(timeInfo.nightFactor);
     community.updateNightLights(timeInfo.nightFactor);
     sound.update(dt, timeInfo.nightFactor);
 

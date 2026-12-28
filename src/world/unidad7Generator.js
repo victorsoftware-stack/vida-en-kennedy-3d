@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import {
-  createAsphaltTexture,
+  createAsphaltPBR,
+  createBogotaAdoquinPBR,
   createChainLinkMeshTexture,
   createClayTileTexture,
-  createCobbleTexture,
-  createConcreteTexture,
   createContactShadowTexture,
   createEternitRoofTexture,
   createGrassTexture,
   createParkingMarkingTexture,
+  createSidewalkLosetaPBR,
   createSignTexture,
   createStuccoTexture,
   createWindowMaterials,
@@ -51,9 +51,9 @@ export function buildUnidad7Complex(siteGroup, maxAnisotropy = 8) {
   const terracottaCapTex = createStuccoTexture('#a84d35', 9108, maxAnisotropy);
   const eternitTex = createEternitRoofTexture(maxAnisotropy);
   const clayTileMap = createClayTileTexture(maxAnisotropy);
-  const concreteMap = createConcreteTexture(maxAnisotropy);
-  const cobbleMap = createCobbleTexture(maxAnisotropy);
-  const asphaltMap = createAsphaltTexture(maxAnisotropy);
+  const losetaPbr = createSidewalkLosetaPBR(maxAnisotropy);
+  const cobblePbr = createBogotaAdoquinPBR(maxAnisotropy);
+  const asphaltPbr = createAsphaltPBR(maxAnisotropy);
   const grassMap = createGrassTexture(maxAnisotropy);
   const contactShadowTex = createContactShadowTexture();
   const chainLinkTex = createChainLinkMeshTexture(maxAnisotropy);
@@ -65,9 +65,9 @@ export function buildUnidad7Complex(siteGroup, maxAnisotropy = 8) {
   const capMat = new THREE.MeshStandardMaterial({ map: terracottaCapTex.map, bumpMap: terracottaCapTex.bumpMap, bumpScale: 0.025, roughness: 0.84 });
   const eternitMat = new THREE.MeshStandardMaterial({ map: eternitTex.map, bumpMap: eternitTex.bumpMap, bumpScale: 0.045, roughness: 0.92 });
   const clayRoofMat = new THREE.MeshStandardMaterial({ map: clayTileMap, roughness: 0.82 });
-  const concreteMat = new THREE.MeshStandardMaterial({ map: concreteMap, color: '#cbc6bb', roughness: 0.86 });
-  const cobbleMat = new THREE.MeshStandardMaterial({ map: cobbleMap, roughness: 0.88 });
-  const asphaltMat = new THREE.MeshStandardMaterial({ map: asphaltMap, roughness: 0.92 });
+  const concreteMat = new THREE.MeshStandardMaterial({ map: losetaPbr.map, bumpMap: losetaPbr.bumpMap, bumpScale: 0.03, roughnessMap: losetaPbr.roughnessMap, roughness: 0.88 });
+  const cobbleMat = new THREE.MeshStandardMaterial({ map: cobblePbr.map, bumpMap: cobblePbr.bumpMap, bumpScale: 0.035, roughnessMap: cobblePbr.roughnessMap, roughness: 0.88 });
+  const asphaltMat = new THREE.MeshStandardMaterial({ map: asphaltPbr.map, bumpMap: asphaltPbr.bumpMap, bumpScale: 0.035, roughnessMap: asphaltPbr.roughnessMap, roughness: 0.92, metalness: 0.04 });
   const grassMat = new THREE.MeshStandardMaterial({ map: grassMap, roughness: 0.96 });
   const ironMat = new THREE.MeshStandardMaterial({ color: '#1b1e21', roughness: 0.45, metalness: 0.72 });
   const whiteTrimMat = new THREE.MeshStandardMaterial({ color: '#e6e2d8', roughness: 0.72 });

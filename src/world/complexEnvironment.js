@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import {
-  createAsphaltTexture,
+  createAsphaltPBR,
+  createBogotaAdoquinPBR,
   createBrickTextures,
   createChainLinkMeshTexture,
   createClayTileTexture,
-  createCobbleTexture,
-  createConcreteTexture,
   createContactShadowTexture,
+  createCurbPBR,
   createEternitRoofTexture,
   createGrassTexture,
   createParkingMarkingTexture,
+  createRoadStencilTexture,
+  createSidewalkLosetaPBR,
   createSignTexture,
 } from './textures.js';
 import { worldToLocal } from './siteTransform.js';
@@ -22,9 +24,10 @@ export function buildComplexEnvironment(siteGroup, maxAnisotropy = 8) {
   const vehicleHeadlights = [];
 
   const grassMap = createGrassTexture(maxAnisotropy);
-  const cobbleMap = createCobbleTexture(maxAnisotropy);
-  const asphaltMap = createAsphaltTexture(maxAnisotropy);
-  const concreteMap = createConcreteTexture(maxAnisotropy);
+  const cobblePbr = createBogotaAdoquinPBR(maxAnisotropy);
+  const asphaltPbr = createAsphaltPBR(maxAnisotropy);
+  const losetaPbr = createSidewalkLosetaPBR(maxAnisotropy);
+  const curbPbr = createCurbPBR(maxAnisotropy);
   const clayTileMap = createClayTileTexture(maxAnisotropy);
   const redBrick = createBrickTextures(maxAnisotropy, 'red');
   const exposedBrick = createBrickTextures(maxAnisotropy);
@@ -32,14 +35,44 @@ export function buildComplexEnvironment(siteGroup, maxAnisotropy = 8) {
   const contactShadowTex = createContactShadowTexture();
   const chainLinkTex = createChainLinkMeshTexture(maxAnisotropy);
 
+  const makeScaledPbrMat = (pbr, rx, ry, extra = {}) => {
+    const map = pbr.map.clone();
+    map.repeat.set(rx, ry);
+    map.needsUpdate = true;
+    const cfg = { map, ...extra };
+    if (pbr.bumpMap) {
+      const bumpMap = pbr.bumpMap.clone();
+      bumpMap.repeat.set(rx, ry);
+      bumpMap.needsUpdate = true;
+      cfg.bumpMap = bumpMap;
+    }
+    if (pbr.roughnessMap) {
+      const roughnessMap = pbr.roughnessMap.clone();
+      roughnessMap.repeat.set(rx, ry);
+      roughnessMap.needsUpdate = true;
+      cfg.roughnessMap = roughnessMap;
+    }
+    return new THREE.MeshStandardMaterial(cfg);
+  };
+
   const grassMat = new THREE.MeshStandardMaterial({ map: grassMap, roughness: 0.96 });
-  const cobbleMat = new THREE.MeshStandardMaterial({ map: cobbleMap, roughness: 0.88 });
-  const asphaltMat = new THREE.MeshStandardMaterial({ map: asphaltMap, roughness: 0.92, metalness: 0.04 });
-  const concreteMat = new THREE.MeshStandardMaterial({ map: concreteMap, color: '#cbc6bb', roughness: 0.88 });
+  const cobbleMat = makeScaledPbrMat(cobblePbr, 1.5, 22, { bumpScale: 0.035, roughness: 0.88 });
+  const asphaltMat = makeScaledPbrMat(asphaltPbr, 1.5, 34, { bumpScale: 0.035, roughness: 0.92, metalness: 0.05 });
+  const parkingAsphaltMat = makeScaledPbrMat(asphaltPbr, 6, 3.5, { bumpScale: 0.03, roughness: 0.92, metalness: 0.04 });
+  const concreteMat = makeScaledPbrMat(losetaPbr, 2.6, 68, { bumpScale: 0.03, roughness: 0.88 });
+  const oppSidewalkMat = makeScaledPbrMat(losetaPbr, 1.0, 78, { bumpScale: 0.03, roughness: 0.88 });
+  const seSidewalkMat = makeScaledPbrMat(losetaPbr, 1.6, 68, { bumpScale: 0.03, roughness: 0.88 });
+  const curbMat = new THREE.MeshStandardMaterial({
+    map: curbPbr.map,
+    bumpMap: curbPbr.bumpMap,
+    bumpScale: 0.025,
+    roughness: 0.82,
+  });
+
   const redBrickMat = new THREE.MeshStandardMaterial({
     map: redBrick.map.clone(),
     bumpMap: redBrick.bumpMap.clone(),
-    bumpScale: 0.04,
+    bumpScale: 0.045,
     roughness: 0.86,
   });
   redBrickMat.map.repeat.set(3, 1.2);
@@ -50,7 +83,7 @@ export function buildComplexEnvironment(siteGroup, maxAnisotropy = 8) {
   const brickLowMat = new THREE.MeshStandardMaterial({
     map: exposedBrick.map.clone(),
     bumpMap: exposedBrick.bumpMap.clone(),
-    bumpScale: 0.03,
+    bumpScale: 0.035,
     roughness: 0.9,
   });
   brickLowMat.map.repeat.set(8, 0.5);
@@ -59,7 +92,7 @@ export function buildComplexEnvironment(siteGroup, maxAnisotropy = 8) {
   brickLowMat.bumpMap.needsUpdate = true;
 
   const clayRoofMat = new THREE.MeshStandardMaterial({ map: clayTileMap, roughness: 0.82 });
-  const eternitMat = new THREE.MeshStandardMaterial({ map: eternitTex.map, bumpMap: eternitTex.bumpMap, bumpScale: 0.04, roughness: 0.92 });
+  const eternitMat = new THREE.MeshStandardMaterial({ map: eternitTex.map, bumpMap: eternitTex.bumpMap, bumpScale: 0.045, roughness: 0.92 });
   const ironMat = new THREE.MeshStandardMaterial({ color: '#1b1e21', roughness: 0.44, metalness: 0.72 });
   const whiteIronMat = new THREE.MeshStandardMaterial({ color: '#e6e2d8', roughness: 0.5, metalness: 0.35 });
   const fasciaMat = new THREE.MeshStandardMaterial({ color: '#ddd8ce', roughness: 0.75 });
@@ -79,8 +112,10 @@ export function buildComplexEnvironment(siteGroup, maxAnisotropy = 8) {
   cra78B.receiveShadow = true;
   siteGroup.add(cra78B);
 
-  const avCalle3 = new THREE.Mesh(new THREE.PlaneGeometry(240, 14.0), asphaltMat);
+  // Rotate PlaneGeometry(14, 240) by 90 deg so asphalt tire tracks & patches run cleanly along E-W Av. Calle 3
+  const avCalle3 = new THREE.Mesh(new THREE.PlaneGeometry(14.0, 240), asphaltMat);
   avCalle3.rotation.x = -Math.PI / 2;
+  avCalle3.rotation.z = Math.PI / 2;
   avCalle3.position.set(0, 0.014, -55);
   avCalle3.receiveShadow = true;
   siteGroup.add(avCalle3);
@@ -90,6 +125,15 @@ export function buildComplexEnvironment(siteGroup, maxAnisotropy = 8) {
   cra78.position.set(44.5, 0.012, 18);
   cra78.receiveShadow = true;
   siteGroup.add(cra78);
+
+  // Authentic Bogotá yellow-and-black painted curbs (sardineles) framing Cra. 78B & Cra. 78
+  const curbGeoNS = new THREE.BoxGeometry(0.24, 0.14, 225);
+  for (const cu of [-36.4, -48.5, 38.7]) {
+    const curb = new THREE.Mesh(curbGeoNS, curbMat);
+    curb.position.set(cu, 0.06, 22);
+    curb.receiveShadow = true;
+    siteGroup.add(curb);
+  }
 
   // Lane markings
   const dashMat = new THREE.MeshBasicMaterial({ color: '#e6dcc8', opacity: 0.8, transparent: true });
@@ -111,26 +155,102 @@ export function buildComplexEnvironment(siteGroup, maxAnisotropy = 8) {
     siteGroup.add(d3);
   }
 
-  // Wide concrete front apron outside Portería Cra. 78B & Unidad 7 commercial strip
+  // Instanced Bogotá road details: painted "30" speed stencils, lane arrows & EAAB alcantarilla manholes
+  const decalDummy = new THREE.Object3D();
+  const speed30Pts = [
+    [-39.6, 15, 0],
+    [-45.4, 48, Math.PI],
+    [-39.6, 78, 0],
+    [41.5, 22, 0],
+    [12, -51.5, Math.PI / 2],
+  ];
+  const speed30Inst = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(2.5, 2.5),
+    new THREE.MeshBasicMaterial({ map: createRoadStencilTexture('speed30', maxAnisotropy), transparent: true, depthWrite: false }),
+    speed30Pts.length
+  );
+  speed30Pts.forEach(([u, v, rot], idx) => {
+    decalDummy.position.set(u, 0.028, v);
+    decalDummy.rotation.set(-Math.PI / 2, 0, rot);
+    decalDummy.scale.set(1, 1, 1);
+    decalDummy.updateMatrix();
+    speed30Inst.setMatrixAt(idx, decalDummy.matrix);
+  });
+  speed30Inst.matrixAutoUpdate = false;
+  speed30Inst.updateMatrix();
+  siteGroup.add(speed30Inst);
+
+  const arrowPts = [
+    [-39.6, 6, 0],
+    [-45.4, 34, Math.PI],
+    [-39.6, 56, 0],
+    [-45.4, 86, Math.PI],
+    [41.5, 5, 0],
+    [47.5, 45, Math.PI],
+    [-16, -51.5, -Math.PI / 2],
+    [46, -58.5, Math.PI / 2],
+  ];
+  const arrowInst = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1.5, 3.2),
+    new THREE.MeshBasicMaterial({ map: createRoadStencilTexture('arrow', maxAnisotropy), transparent: true, depthWrite: false }),
+    arrowPts.length
+  );
+  arrowPts.forEach(([u, v, rot], idx) => {
+    decalDummy.position.set(u, 0.027, v);
+    decalDummy.rotation.set(-Math.PI / 2, 0, rot);
+    decalDummy.scale.set(1, 1, 1);
+    decalDummy.updateMatrix();
+    arrowInst.setMatrixAt(idx, decalDummy.matrix);
+  });
+  arrowInst.matrixAutoUpdate = false;
+  arrowInst.updateMatrix();
+  siteGroup.add(arrowInst);
+
+  const manholePts = [
+    [-40.8, 22], [-44.2, 52], [-40.5, 84], [-43.8, -12],
+    [42.8, 14], [46.2, 62], [-8, -53.2], [38, -56.4], [74, -53.2],
+  ];
+  const manholeInst = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(0.95, 0.95),
+    new THREE.MeshStandardMaterial({
+      map: createRoadStencilTexture('manhole', maxAnisotropy),
+      transparent: true,
+      roughness: 0.52,
+      metalness: 0.45,
+    }),
+    manholePts.length
+  );
+  manholePts.forEach(([u, v], idx) => {
+    decalDummy.position.set(u, 0.029, v);
+    decalDummy.rotation.set(-Math.PI / 2, 0, idx * 0.8);
+    decalDummy.scale.set(1, 1, 1);
+    decalDummy.updateMatrix();
+    manholeInst.setMatrixAt(idx, decalDummy.matrix);
+  });
+  manholeInst.matrixAutoUpdate = false;
+  manholeInst.updateMatrix();
+  siteGroup.add(manholeInst);
+
+  // Wide IDU loseta concrete front apron outside Portería Cra. 78B & Unidad 7 commercial strip
   const apron = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.08, 225), concreteMat);
   apron.position.set(-32.2, 0.02, 22);
   apron.receiveShadow = true;
   siteGroup.add(apron);
 
   // Opposite sidewalks
-  const oppSW = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.1, 260), concreteMat);
+  const oppSW = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.1, 260), oppSidewalkMat);
   oppSW.position.set(-50, 0.03, 18);
   oppSW.receiveShadow = true;
   siteGroup.add(oppSW);
 
   // Cra. 78 East sidewalk
-  const seSW = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.09, 225), concreteMat);
+  const seSW = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.09, 225), seSidewalkMat);
   seSW.position.set(36.2, 0.025, 22);
   seSW.receiveShadow = true;
   siteGroup.add(seSW);
 
   // Open paved Surface Parking Lot inside gate (`u = -29..+17, v = +16..+41`)
-  const parkingLot = new THREE.Mesh(new THREE.PlaneGeometry(46, 26), asphaltMat);
+  const parkingLot = new THREE.Mesh(new THREE.PlaneGeometry(46, 26), parkingAsphaltMat);
   parkingLot.rotation.x = -Math.PI / 2;
   parkingLot.position.set(-6, 0.02, 28.5);
   parkingLot.receiveShadow = true;
@@ -151,7 +271,7 @@ export function buildComplexEnvironment(siteGroup, maxAnisotropy = 8) {
     siteGroup.add(bBot);
   }
 
-  // Narrow pedestrian cobble corridors between the 4 parallel rows
+  // Narrow pedestrian Bogotá brick adoquín corridors between the 4 parallel rows
   for (const cu of [-12.8, 2.2, 18.2]) {
     const path = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.08, 66), cobbleMat);
     path.position.set(cu, 0.02, -13);

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import {
-  createAsphaltTexture,
-  createConcreteTexture,
+  createAsphaltPBR,
+  createBogotaRoofPBR,
   createGrassTexture,
+  createKennedyFacadePBR,
+  createSidewalkLosetaPBR,
   createSignTexture,
   createStuccoTexture,
   createWindowMaterials,
@@ -25,25 +27,50 @@ export function buildTechoEastMandalay(siteGroup, maxAnisotropy = 8) {
   const brickStucco = createStuccoTexture('#a85b46', 8102, maxAnisotropy);
   const greenStucco = createStuccoTexture('#33734a', 8103, maxAnisotropy);
   const yellowStucco = createStuccoTexture('#e2cf72', 8104, maxAnisotropy);
-  const concreteMap = createConcreteTexture(maxAnisotropy);
-  const asphaltMap = createAsphaltTexture(maxAnisotropy);
+  const losetaPbr = createSidewalkLosetaPBR(maxAnisotropy);
+  const asphaltPbr = createAsphaltPBR(maxAnisotropy);
+  const roofPbr = createBogotaRoofPBR('concrete', maxAnisotropy);
+  const comercioPbr = createKennedyFacadePBR('comercio', maxAnisotropy);
+  const arenaPbr = createKennedyFacadePBR('arena', maxAnisotropy);
   const grassMap = createGrassTexture(maxAnisotropy);
   const windowMats = createWindowMaterials(maxAnisotropy);
 
-  const creamMat = new THREE.MeshStandardMaterial({ map: creamStucco.map, roughness: 0.85 });
-  const brickMat = new THREE.MeshStandardMaterial({ map: brickStucco.map, roughness: 0.86 });
-  const greenMat = new THREE.MeshStandardMaterial({ map: greenStucco.map, roughness: 0.85 });
-  const yellowMat = new THREE.MeshStandardMaterial({ map: yellowStucco.map, roughness: 0.85 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: '#5c5f63', roughness: 0.92 });
+  const creamMat = new THREE.MeshStandardMaterial({ map: creamStucco.map, bumpMap: creamStucco.bumpMap, bumpScale: 0.02, roughness: 0.85 });
+  const brickMat = new THREE.MeshStandardMaterial({ map: brickStucco.map, bumpMap: brickStucco.bumpMap, bumpScale: 0.025, roughness: 0.86 });
+  const greenMat = new THREE.MeshStandardMaterial({ map: greenStucco.map, bumpMap: greenStucco.bumpMap, bumpScale: 0.02, roughness: 0.85 });
+  const yellowMat = new THREE.MeshStandardMaterial({ map: yellowStucco.map, bumpMap: yellowStucco.bumpMap, bumpScale: 0.02, roughness: 0.85 });
+  const roofMat = new THREE.MeshStandardMaterial({ map: roofPbr.map, bumpMap: roofPbr.bumpMap, bumpScale: 0.035, roughnessMap: roofPbr.roughnessMap, roughness: 0.92 });
   const whiteMat = new THREE.MeshStandardMaterial({ color: '#eae6de', roughness: 0.78 });
-  const concreteMat = new THREE.MeshStandardMaterial({ map: concreteMap, color: '#cbc6bb', roughness: 0.88 });
-  const asphaltMat = new THREE.MeshStandardMaterial({ map: asphaltMap, roughness: 0.92 });
+  const concreteMat = new THREE.MeshStandardMaterial({ map: losetaPbr.map, bumpMap: losetaPbr.bumpMap, bumpScale: 0.03, roughnessMap: losetaPbr.roughnessMap, roughness: 0.88 });
+  const asphaltMat = new THREE.MeshStandardMaterial({ map: asphaltPbr.map, bumpMap: asphaltPbr.bumpMap, bumpScale: 0.035, roughnessMap: asphaltPbr.roughnessMap, roughness: 0.92, metalness: 0.04 });
   const grassMat = new THREE.MeshStandardMaterial({ map: grassMap, roughness: 0.96 });
-  const darkSteelMat = new THREE.MeshStandardMaterial({ color: '#20262e', roughness: 0.45, metalness: 0.65 });
+  const darkSteelMat = new THREE.MeshStandardMaterial({
+    map: arenaPbr.map,
+    bumpMap: arenaPbr.bumpMap,
+    bumpScale: 0.04,
+    roughnessMap: arenaPbr.roughnessMap,
+    color: '#8899ab',
+    roughness: 0.72,
+    metalness: 0.28,
+    emissive: new THREE.Color('#7cc8ff'),
+    emissiveMap: arenaPbr.emissiveMap,
+    emissiveIntensity: 0.14,
+  });
+  const coraFacadeMat = new THREE.MeshStandardMaterial({
+    map: comercioPbr.map,
+    bumpMap: comercioPbr.bumpMap,
+    bumpScale: 0.04,
+    roughnessMap: comercioPbr.roughnessMap,
+    roughness: 0.82,
+    emissive: new THREE.Color('#ffd082'),
+    emissiveMap: comercioPbr.emissiveMap,
+    emissiveIntensity: 0.15,
+  });
+  lampGlobeMats.push(darkSteelMat, coraFacadeMat);
   const glassBlueMat = new THREE.MeshStandardMaterial({
     color: '#2d6396',
-    roughness: 0.16,
-    metalness: 0.72,
+    roughness: 0.14,
+    metalness: 0.76,
     emissive: new THREE.Color('#2a5c8a'),
     emissiveIntensity: 0.18,
   });
@@ -281,7 +308,7 @@ export function buildTechoEastMandalay(siteGroup, maxAnisotropy = 8) {
   // Coratiendas Supermarket & Plaza (near FX Gym & Mandalay)
   const coraGroup = new THREE.Group();
   coraGroup.position.set(96, 0, -68);
-  const coraBody = new THREE.Mesh(new THREE.BoxGeometry(24, 6.2, 22), whiteMat);
+  const coraBody = new THREE.Mesh(new THREE.BoxGeometry(24, 6.2, 22), coraFacadeMat);
   coraBody.position.y = 3.1;
   coraBody.castShadow = true;
   coraGroup.add(coraBody);
